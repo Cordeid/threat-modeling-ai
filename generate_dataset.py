@@ -298,8 +298,13 @@ def extract_bounding_boxes(dot_source: str, image: Image.Image,
     é derivada das dimensões reais da imagem, o que torna a conversão
     independente do DPI de renderização.
     """
+    # No Windows, os caminhos de ícone da lib `diagrams` misturam "\" com "/";
+    # o `dot -Tjson` corrompe o draw op de imagem quando há "\" no atributo
+    # `image`, gerando JSON inválido. A troca por "/" não afeta o PNG (esse
+    # renderer já aceita ambos os separadores).
+    sanitized_source = dot_source.replace("\\", "/")
     layout = json.loads(subprocess.run(
-        ["dot", "-Tjson"], input=dot_source,
+        ["dot", "-Tjson"], input=sanitized_source,
         capture_output=True, text=True, check=True).stdout)
 
     width, height = image.size
