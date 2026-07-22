@@ -1,0 +1,9 @@
+[
+ {"class":"user","confidence":0.96},{"class":"user","confidence":0.94},
+ {"class":"internet_gateway","confidence":0.90},
+ {"class":"auth_identity","confidence":0.95},
+ {"class":"api_gateway","confidence":0.96},
+ {"class":"compute","confidence":0.92},{"class":"compute","confidence":0.89},
+ {"class":"external_service","confidence":0.93},{"class":"external_service","confidence":0.92},
+ {"class":"external_service","confidence":0.90},{"class":"external_service","confidence":0.88}
+]

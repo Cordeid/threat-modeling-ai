@@ -1,0 +1,10 @@
+[
+ {"class":"user","confidence":0.97},
+ {"class":"waf_shield","confidence":0.95},{"class":"internet_gateway","confidence":0.96},{"class":"waf_shield","confidence":0.94},
+ {"class":"load_balancer","confidence":0.93},{"class":"load_balancer","confidence":0.93},{"class":"load_balancer","confidence":0.92},
+ {"class":"compute","confidence":0.91},{"class":"compute","confidence":0.90},{"class":"compute","confidence":0.90},{"class":"compute","confidence":0.88},
+ {"class":"database","confidence":0.92},{"class":"database","confidence":0.91},{"class":"database","confidence":0.85},
+ {"class":"cache","confidence":0.90},{"class":"storage","confidence":0.89},{"class":"storage","confidence":0.84},
+ {"class":"queue_messaging","confidence":0.88},{"class":"auth_identity","confidence":0.91},
+ {"class":"monitoring","confidence":0.90},{"class":"monitoring","confidence":0.89}
+]

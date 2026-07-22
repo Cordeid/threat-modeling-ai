@@ -1,0 +1,398 @@
+# =============================================================================
+# Base de Conhecimento STRIDE — ameaças e contramedidas por classe de componente
+# Estrutura inspirada em um índice do Azure Cognitive Search (documentos com
+# campos filtráveis: component, category, severity) — ver Aula 04 da Fase 5.
+# Referências cruzadas: CWE (MITRE) e OWASP.
+# =============================================================================
+
+user:
+  display: "Usuário / Ator externo"
+  threats:
+    - category: Spoofing
+      title: "Falsificação de identidade do usuário"
+      description: "Um atacante pode se passar por um usuário legítimo usando credenciais roubadas, session hijacking ou phishing."
+      severity: alta
+      cwe: [CWE-287, CWE-290]
+      countermeasures:
+        - "Implementar autenticação multifator (MFA)"
+        - "Políticas de senha forte e detecção de credential stuffing"
+        - "Tokens de sessão com expiração curta e rotação"
+    - category: Repudiation
+      title: "Negação de ações realizadas"
+      description: "Usuário nega ter executado uma transação ou ação no sistema por ausência de trilha de auditoria."
+      severity: media
+      cwe: [CWE-778]
+      countermeasures:
+        - "Logging de auditoria imutável com timestamp e identidade"
+        - "Assinatura digital de transações críticas"
+
+internet_gateway:
+  display: "Gateway de Internet / CDN"
+  threats:
+    - category: Tampering
+      title: "Manipulação de tráfego em trânsito"
+      description: "Tráfego entre cliente e borda pode ser interceptado/alterado (MITM) se não houver criptografia fim a fim."
+      severity: alta
+      cwe: [CWE-319]
+      countermeasures:
+        - "Forçar TLS 1.2+ em todas as conexões (HSTS)"
+        - "Certificados gerenciados e renovação automática"
+    - category: Denial of Service
+      title: "Ataques volumétricos na borda"
+      description: "Ponto de entrada público é alvo natural de DDoS volumétrico e de camada 7."
+      severity: alta
+      cwe: [CWE-400]
+      countermeasures:
+        - "Proteção DDoS gerenciada (ex.: AWS Shield, Azure DDoS Protection)"
+        - "Rate limiting e caching agressivo na CDN"
+    - category: Information Disclosure
+      title: "Exposição de metadados de origem"
+      description: "Cabeçalhos mal configurados podem vazar IPs de origem, versões de servidor e topologia interna."
+      severity: media
+      cwe: [CWE-200]
+      countermeasures:
+        - "Sanitizar cabeçalhos de resposta na borda"
+        - "Restringir acesso direto à origem (origin access control)"
+
+waf_shield:
+  display: "WAF / Proteção de borda"
+  is_mitigation: true
+  mitigates: [Denial of Service, Tampering]
+  threats:
+    - category: Tampering
+      title: "Bypass de regras do WAF"
+      description: "Regras desatualizadas ou payloads ofuscados podem contornar a inspeção do WAF."
+      severity: media
+      cwe: [CWE-693]
+      countermeasures:
+        - "Atualização contínua de regras gerenciadas (OWASP CRS)"
+        - "Modo de bloqueio (não apenas detecção) e testes de eficácia periódicos"
+    - category: Repudiation
+      title: "Ausência de logs de bloqueio"
+      description: "Sem logging das requisições bloqueadas/permitidas, perde-se evidência forense de ataques."
+      severity: baixa
+      cwe: [CWE-778]
+      countermeasures:
+        - "Exportar logs do WAF para SIEM/observabilidade central"
+
+load_balancer:
+  display: "Balanceador de carga"
+  threats:
+    - category: Denial of Service
+      title: "Esgotamento de conexões"
+      description: "Ataques slowloris/SYN flood podem esgotar o pool de conexões do balanceador."
+      severity: alta
+      cwe: [CWE-400]
+      countermeasures:
+        - "Timeouts agressivos de conexão ociosa"
+        - "Auto scaling do pool de backends e health checks"
+    - category: Information Disclosure
+      title: "Terminação TLS insegura"
+      description: "Cipher suites fracas ou TLS antigo na terminação expõem o tráfego a downgrade attacks."
+      severity: media
+      cwe: [CWE-326]
+      countermeasures:
+        - "Política TLS moderna (1.2+/1.3, ciphers fortes)"
+        - "Re-criptografia até o backend (end-to-end TLS)"
+    - category: Spoofing
+      title: "Falsificação de origem (IP spoofing)"
+      description: "Sem preservação/validação do X-Forwarded-For, backends podem confiar em IPs forjados."
+      severity: media
+      cwe: [CWE-290]
+      countermeasures:
+        - "Validar cabeçalhos de proxy confiáveis"
+        - "Listas de controle na camada de rede (NACL/NSG)"
+
+api_gateway:
+  display: "API Gateway"
+  threats:
+    - category: Spoofing
+      title: "Consumo de API sem autenticação forte"
+      description: "APIs expostas sem validação de identidade permitem que atacantes se passem por clientes legítimos."
+      severity: alta
+      cwe: [CWE-306]
+      countermeasures:
+        - "OAuth 2.0 / OpenID Connect com validação de tokens JWT"
+        - "mTLS para APIs de alto risco"
+    - category: Elevation of Privilege
+      title: "Broken Object Level Authorization (BOLA)"
+      description: "Falhas de autorização por objeto permitem acessar recursos de outros usuários (OWASP API #1)."
+      severity: alta
+      cwe: [CWE-639]
+      countermeasures:
+        - "Autorização por recurso no gateway e no backend (defense in depth)"
+        - "Testes automatizados de autorização por endpoint"
+    - category: Denial of Service
+      title: "Abuso de cota e flood de requisições"
+      description: "Sem throttling, um cliente pode esgotar recursos dos backends."
+      severity: media
+      cwe: [CWE-770]
+      countermeasures:
+        - "Rate limiting e cotas por chave de API/cliente"
+        - "Validação e limite de tamanho de payload"
+    - category: Information Disclosure
+      title: "Vazamento de erros internos"
+      description: "Mensagens de erro detalhadas dos backends propagadas ao cliente expõem stack traces e estrutura interna."
+      severity: media
+      cwe: [CWE-209]
+      countermeasures:
+        - "Padronizar respostas de erro no gateway (error mapping)"
+
+compute:
+  display: "Servidor de aplicação / Computação"
+  threats:
+    - category: Elevation of Privilege
+      title: "Execução remota de código e escalada"
+      description: "Vulnerabilidades na aplicação ou SO desatualizado permitem RCE e escalada para root/administrador."
+      severity: alta
+      cwe: [CWE-94, CWE-269]
+      countermeasures:
+        - "Patching automatizado de SO e dependências (SCA)"
+        - "Princípio do menor privilégio em contas de serviço"
+        - "Hardening de imagem base (CIS Benchmarks)"
+    - category: Tampering
+      title: "Injeção de código e alteração de binários"
+      description: "Entradas não validadas (SQLi, command injection) ou binários alterados comprometem a integridade."
+      severity: alta
+      cwe: [CWE-89, CWE-78]
+      countermeasures:
+        - "Validação/parametrização de todas as entradas"
+        - "Integridade de artefatos (assinatura de builds, IMDSv2)"
+    - category: Information Disclosure
+      title: "Exposição de segredos no servidor"
+      description: "Credenciais hardcoded, variáveis de ambiente ou arquivos de configuração expõem segredos."
+      severity: alta
+      cwe: [CWE-798]
+      countermeasures:
+        - "Cofre de segredos gerenciado (ex.: Key Vault, Secrets Manager)"
+        - "Rotação automática de credenciais"
+    - category: Repudiation
+      title: "Logs locais adulteráveis"
+      description: "Logs armazenados apenas na instância podem ser apagados por um invasor."
+      severity: media
+      cwe: [CWE-778]
+      countermeasures:
+        - "Envio de logs em near-real-time para armazenamento imutável centralizado"
+
+serverless:
+  display: "Função serverless"
+  threats:
+    - category: Elevation of Privilege
+      title: "Permissões excessivas na função"
+      description: "Roles amplas (wildcard) permitem que o comprometimento de uma função afete toda a conta."
+      severity: alta
+      cwe: [CWE-269]
+      countermeasures:
+        - "Uma role mínima por função (least privilege)"
+        - "Análise automática de políticas (IAM Access Analyzer)"
+    - category: Tampering
+      title: "Injeção via eventos"
+      description: "Payloads de filas, storage ou HTTP disparam a função com dados maliciosos não validados."
+      severity: alta
+      cwe: [CWE-20]
+      countermeasures:
+        - "Validação de esquema do evento na entrada"
+        - "Tratamento de deserialização segura"
+    - category: Denial of Service
+      title: "Esgotamento de concorrência e billing attack"
+      description: "Invocações em massa esgotam a concorrência reservada e geram custo financeiro."
+      severity: media
+      cwe: [CWE-400]
+      countermeasures:
+        - "Limites de concorrência reservada e alarmes de custo"
+
+database:
+  display: "Banco de dados"
+  threats:
+    - category: Information Disclosure
+      title: "Exfiltração de dados sensíveis"
+      description: "Acesso não autorizado, backups expostos ou dados sem criptografia levam a vazamento de dados."
+      severity: alta
+      cwe: [CWE-311, CWE-200]
+      countermeasures:
+        - "Criptografia at-rest (KMS/TDE) e in-transit (TLS)"
+        - "Banco em sub-rede privada, sem IP público"
+        - "Mascaramento/tokenização de dados sensíveis"
+    - category: Tampering
+      title: "SQL Injection e alteração não autorizada"
+      description: "Consultas construídas com concatenação permitem leitura/alteração arbitrária de dados."
+      severity: alta
+      cwe: [CWE-89]
+      countermeasures:
+        - "Prepared statements/ORM em toda a camada de acesso"
+        - "Contas de aplicação com permissões mínimas (sem DDL)"
+    - category: Repudiation
+      title: "Alterações sem trilha de auditoria"
+      description: "Sem audit log no banco, alterações maliciosas não são atribuíveis."
+      severity: media
+      cwe: [CWE-778]
+      countermeasures:
+        - "Habilitar auditoria nativa do SGBD com retenção adequada"
+    - category: Denial of Service
+      title: "Esgotamento de conexões/IOPS"
+      description: "Queries pesadas ou flood de conexões degradam o serviço para todos os consumidores."
+      severity: media
+      cwe: [CWE-400]
+      countermeasures:
+        - "Connection pooling, réplicas de leitura e limites por usuário"
+
+cache:
+  display: "Cache em memória"
+  threats:
+    - category: Information Disclosure
+      title: "Cache exposto sem autenticação"
+      description: "Instâncias memcached/Redis abertas permitem leitura de sessões e dados sensíveis em claro."
+      severity: alta
+      cwe: [CWE-306]
+      countermeasures:
+        - "Habilitar autenticação (Redis AUTH/ACL) e TLS"
+        - "Cache em sub-rede privada com security groups restritos"
+    - category: Tampering
+      title: "Cache poisoning"
+      description: "Escrita não autorizada no cache injeta dados falsos servidos a todos os usuários."
+      severity: media
+      cwe: [CWE-349]
+      countermeasures:
+        - "Segregar permissões de escrita e validar dados na leitura"
+        - "TTLs curtos para dados críticos"
+
+storage:
+  display: "Armazenamento de objetos/arquivos"
+  threats:
+    - category: Information Disclosure
+      title: "Bucket/share público indevido"
+      description: "Configuração incorreta de ACL expõe arquivos a toda a internet — uma das causas mais comuns de vazamento."
+      severity: alta
+      cwe: [CWE-732]
+      countermeasures:
+        - "Block Public Access no nível da conta"
+        - "Varredura contínua de postura (CSPM)"
+        - "Criptografia at-rest com chaves gerenciadas"
+    - category: Tampering
+      title: "Alteração/deleção de objetos"
+      description: "Sem versionamento e imutabilidade, ransomware ou insider pode destruir dados."
+      severity: alta
+      cwe: [CWE-284]
+      countermeasures:
+        - "Versionamento + object lock (WORM) para dados críticos"
+        - "Backups com retenção imutável"
+    - category: Repudiation
+      title: "Acesso sem registro"
+      description: "Sem access logging, não há evidência de quem leu ou alterou objetos."
+      severity: media
+      cwe: [CWE-778]
+      countermeasures:
+        - "Habilitar access logs/data events para o serviço de auditoria"
+
+queue_messaging:
+  display: "Mensageria / E-mail"
+  threats:
+    - category: Tampering
+      title: "Injeção de mensagens maliciosas"
+      description: "Produtores não autenticados podem inserir mensagens forjadas processadas pelos consumidores."
+      severity: alta
+      cwe: [CWE-20]
+      countermeasures:
+        - "Autorização por fila/tópico e validação de esquema"
+        - "Assinatura de mensagens críticas"
+    - category: Repudiation
+      title: "Mensagens sem rastreabilidade"
+      description: "Sem correlação (trace id) e DLQ, mensagens perdidas/negadas não são auditáveis."
+      severity: media
+      cwe: [CWE-778]
+      countermeasures:
+        - "Dead-letter queues + correlação distribuída (trace ids)"
+    - category: Spoofing
+      title: "Spoofing de remetente (e-mail)"
+      description: "Serviços de e-mail sem SPF/DKIM/DMARC permitem falsificação do domínio remetente."
+      severity: alta
+      cwe: [CWE-290]
+      countermeasures:
+        - "Configurar SPF, DKIM e DMARC (p=reject)"
+    - category: Denial of Service
+      title: "Flood de mensagens"
+      description: "Produção descontrolada enche filas e atrasa processamento legítimo."
+      severity: media
+      cwe: [CWE-400]
+      countermeasures:
+        - "Cotas por produtor e backpressure nos consumidores"
+
+auth_identity:
+  display: "Identidade / Chaves"
+  is_mitigation: true
+  mitigates: [Spoofing, Elevation of Privilege]
+  threats:
+    - category: Spoofing
+      title: "Comprometimento do provedor de identidade"
+      description: "Tokens roubados ou federação mal configurada dão acesso amplo a todos os sistemas integrados."
+      severity: alta
+      cwe: [CWE-287]
+      countermeasures:
+        - "MFA obrigatório + políticas de acesso condicional"
+        - "Monitoramento de sign-ins de risco"
+    - category: Elevation of Privilege
+      title: "Escalada via permissões de chaves"
+      description: "Políticas de KMS/Key Vault amplas permitem que um comprometimento decripte tudo."
+      severity: alta
+      cwe: [CWE-269]
+      countermeasures:
+        - "Separação de funções (quem usa ≠ quem administra chaves)"
+        - "Rotação automática e RBAC granular"
+    - category: Information Disclosure
+      title: "Vazamento de segredos e chaves"
+      description: "Segredos em código, logs ou variáveis expostas comprometem toda a cadeia."
+      severity: alta
+      cwe: [CWE-798]
+      countermeasures:
+        - "Segredos exclusivamente no cofre, nunca em código (ver Aula 06 — Azure Key Vault)"
+        - "Varredura de segredos no CI (secret scanning)"
+
+monitoring:
+  display: "Monitoramento / Auditoria"
+  is_mitigation: true
+  mitigates: [Repudiation]
+  threats:
+    - category: Tampering
+      title: "Adulteração da trilha de auditoria"
+      description: "Se logs podem ser editados/apagados, toda a capacidade forense é comprometida."
+      severity: alta
+      cwe: [CWE-117]
+      countermeasures:
+        - "Armazenamento imutável (log file validation, WORM)"
+        - "Segregação: quem opera o sistema não administra os logs"
+    - category: Information Disclosure
+      title: "Dados sensíveis em logs"
+      description: "Logs que capturam PII/segredos viram um segundo repositório de dados sensíveis, menos protegido."
+      severity: media
+      cwe: [CWE-532]
+      countermeasures:
+        - "Sanitização/redação de campos sensíveis antes da ingestão"
+        - "RBAC no acesso às ferramentas de observabilidade"
+
+external_service:
+  display: "Serviço externo / Terceiro"
+  threats:
+    - category: Spoofing
+      title: "Falsificação do serviço externo"
+      description: "Sem validação de certificado/endpoint, a aplicação pode se conectar a um serviço impostor."
+      severity: alta
+      cwe: [CWE-295]
+      countermeasures:
+        - "Certificate pinning ou validação estrita de cadeia TLS"
+        - "Allowlist de endpoints de saída (egress control)"
+    - category: Information Disclosure
+      title: "Compartilhamento excessivo de dados com terceiros"
+      description: "Integrações enviam mais dados do que o necessário, ampliando a superfície de vazamento."
+      severity: media
+      cwe: [CWE-200]
+      countermeasures:
+        - "Minimização de dados por contrato de integração"
+        - "Avaliação de risco de fornecedores (TPRM) e DPAs"
+    - category: Tampering
+      title: "Resposta maliciosa do terceiro (supply chain)"
+      description: "Serviço externo comprometido devolve dados/código malicioso consumido sem validação."
+      severity: alta
+      cwe: [CWE-829]
+      countermeasures:
+        - "Validação de esquema e sanitização de toda resposta externa"
+        - "Timeouts, circuit breakers e isolamento de falhas"

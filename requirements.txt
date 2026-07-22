@@ -1,0 +1,8 @@
+# PyTorch: instalar ANTES das demais dependências, com o índice nightly cu128
+# (suporte à arquitetura Blackwell / RTX 50xx):
+#   pip install --pre torch torchvision --index-url https://download.pytorch.org/whl/nightly/cu128
+diagrams>=0.23
+pillow>=10.0
+pyyaml>=6.0
+ultralytics>=8.3
+streamlit>=1.38

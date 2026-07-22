@@ -1,0 +1,96 @@
+# Modelagem de Ameaças com IA — STRIDE a partir de Diagramas de Arquitetura
+
+Hackathon — Pós-Tech IA para Devs (FIAP) · Fase 5
+
+MVP que recebe a **imagem de um diagrama de arquitetura** (estilos AWS e Azure), detecta os componentes com um **modelo supervisionado treinado do zero** e gera automaticamente um **Relatório de Modelagem de Ameaças STRIDE** com vulnerabilidades e contramedidas específicas por componente.
+
+## Rastreabilidade: objetivo do enunciado → implementação
+
+| Objetivo | Onde está | Como funciona |
+|---|---|---|
+| 1. IA que interpreta o diagrama e identifica componentes | `analyze.py` (`detect`) + pesos treinados | YOLO11s fine-tunado detecta 14 classes funcionais (usuários, servidores, bancos, APIs, etc.) |
+| 2. Relatório de Modelagem de Ameaças (STRIDE) | `src/stride_engine.py` | Motor mapeia componentes → 6 categorias STRIDE, calcula risco residual considerando controles presentes e gera Markdown/JSON |
+| 3. Construir dataset de imagens de arquitetura | `generate_dataset.py` | Gerador sintético com ícones oficiais AWS/Azure (lib `diagrams`/Graphviz), 5 templates de arquitetura com variação aleatória + curadoria de diagramas reais |
+| 4. Anotar o dataset | `generate_dataset.py` (automático) | A mesma fonte DOT é renderizada em PNG e JSON; as coordenadas do Graphviz viram bounding boxes YOLO **sem anotação manual** |
+| 5. Treinar o modelo | `train.py` | YOLO11s, imgsz=1280 (ícones pequenos), augmentation de compressão/escala p/ domain gap, GPU local (RTX 5070) |
+| 6. Sistema de busca de vulnerabilidades e contramedidas | `src/kb_search.py` + `kb/stride_kb.yaml` | Índice full-text local (SQLite FTS5) com **consultas filtráveis e facetas**, espelhando os conceitos do Azure Cognitive Search (Aula 04) |
+
+## Arquitetura da solução
+
+```
+Imagem do diagrama (PNG/JPG)
+        │
+        ▼
+[1] Detector supervisionado (YOLO11s treinado)          ← Objetivos 1, 3, 4, 5
+        │  componentes + confiança + bounding boxes
+        ▼
+[2] Normalização → taxonomia de 14 classes funcionais
+        │
+        ▼
+[3] Índice de vulnerabilidades (SQLite FTS5 + KB YAML)  ← Objetivo 6
+        │  ameaças STRIDE + contramedidas por componente
+        ▼
+[4] Motor STRIDE: risco residual c/ controles presentes ← Objetivo 2
+        │
+        ▼
+[5] Relatório (Markdown + JSON) · CLI e UI Streamlit
+```
+
+## Taxonomia (14 classes)
+
+`user, internet_gateway, waf_shield, load_balancer, api_gateway, compute, serverless, database, cache, storage, queue_messaging, auth_identity, monitoring, external_service`
+
+Decisões de mapeamento documentadas: motores de busca (Solr) → `database`; portais de desenvolvedor → `compute`; trust boundaries (VPC/subnets) não são classes de detecção — a exposição é inferida pela presença de `internet_gateway`/`user`/`waf_shield` (caixas tracejadas grandes são alvos ruins para detecção e degradariam o mAP).
+
+## Como reproduzir
+
+```bash
+# 0. dependências
+pip install -r requirements.txt  # ver nota do PyTorch cu128 no arquivo
+# + Graphviz no sistema (apt install graphviz / winget install graphviz)
+
+# 1-2. dataset sintético anotado automaticamente (objetivos 3 e 4)
+python generate_dataset.py --n 2000 --out dataset --preview 10
+python split_dataset.py dataset
+
+# 3. treino (objetivo 5) — GPU
+python train.py
+
+# 4. avaliação: imagem → relatório (objetivos 1, 2 e 6)
+python analyze.py --image arquitetura_teste.png --weights runs/detect/threat_detector/weights/best.pt --out relatorio.md
+
+# alternativa sem GPU/modelo: valida o motor STRIDE com detecções simuladas
+python analyze.py --mock samples/figura1_mock.json --out relatorio.md
+
+# 5. demo interativa
+streamlit run app.py
+```
+
+## Documentação de decisões (ADRs)
+
+As decisões de arquitetura estão registradas em `docs/adr/` no formato
+Architecture Decision Record: taxonomia funcional (001), dataset sintético com
+anotação automática (002), detector local vs. serviço gerenciado (003) e
+índice local de vulnerabilidades (004).
+
+## Decisões de engenharia
+
+- **Anotação automática**: o custo clássico de detecção supervisionada (anotar milhares de boxes) foi eliminado renderizando o mesmo grafo em PNG + JSON e convertendo as coordenadas do Graphviz (com correção do `pad` e escala derivada do próprio arquivo). QA por `--preview`.
+- **imgsz=1280**: as arquiteturas de avaliação têm ícones de ~40–55 px; 640 px destruiria o sinal.
+- **Sem flips/rotações** no augmentation: diagramas têm orientação semântica (fluxo de leitura).
+- **Risco residual**: presença de WAF/Shield, IAM/KMS/Entra e CloudTrail/Monitor no diagrama reduz em um nível a severidade das categorias que esses controles mitigam (DoS/Tampering, Spoofing/EoP, Repudiation) — o relatório reconhece controles existentes em vez de só listar problemas.
+- **Conexão com a Fase 5**: o índice de vulnerabilidades implementa localmente os conceitos do Azure Cognitive Search (índice, documentos, `$filter`, facetas — Aula 04); a gestão de segredos em produção seguiria o padrão Azure Key Vault (Aula 06); o fluxo de treino supervisionado com dataset próprio segue o paradigma do Custom Vision (Aula 03), substituído por YOLO local para custo zero e controle de hiperparâmetros.
+
+## Estrutura do repositório
+
+```
+├── generate_dataset.py      # gerador sintético + anotação automática (obj. 3, 4)
+├── split_dataset.py         # split train/val
+├── train.py                 # treino YOLO11s (obj. 5)
+├── analyze.py               # CLI: imagem → relatório (obj. 1, 2, 6)
+├── app.py                   # UI Streamlit (demo)
+├── kb/stride_kb.yaml        # base de conhecimento STRIDE (obj. 6)
+├── src/kb_search.py         # índice de busca (SQLite FTS5) (obj. 6)
+├── src/stride_engine.py     # motor STRIDE + relatório (obj. 2)
+└── samples/                 # detecções simuladas p/ teste do motor
+```

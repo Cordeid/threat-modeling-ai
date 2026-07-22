@@ -1,0 +1,426 @@
+"""Gerador de dataset sintético com anotação automática.
+
+Renderiza diagramas de arquitetura em nuvem (iconografia oficial AWS e Azure)
+com a biblioteca ``diagrams``/Graphviz e produz as anotações YOLO sem
+intervenção manual: a mesma fonte DOT é renderizada em PNG (imagem de treino)
+e em JSON (posições dos nós), e as coordenadas do Graphviz são convertidas em
+bounding boxes normalizadas.
+
+Fundamentação da abordagem: docs/adr/002-dataset-sintetico.md
+
+Uso:
+    python generate_dataset.py --n 2000 --out dataset --preview 10
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import random
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from diagrams import Cluster, Diagram, Edge
+
+from diagrams.aws.compute import EC2, ECS, AutoScaling, Lambda
+from diagrams.aws.database import Aurora, Dynamodb, ElastiCache, RDS
+from diagrams.aws.engagement import SES
+from diagrams.aws.integration import SNS, SQS
+from diagrams.aws.management import Cloudtrail, Cloudwatch
+from diagrams.aws.network import ALB, ELB, NLB, APIGateway, CloudFront, InternetGateway
+from diagrams.aws.security import IAM, KMS, WAF, Cognito, Shield
+from diagrams.aws.storage import EFS, S3, Backup
+
+from diagrams.azure.compute import VM, AppServices, ContainerInstances, FunctionApps
+from diagrams.azure.database import CacheForRedis, CosmosDb, SQLDatabases
+from diagrams.azure.devops import ApplicationInsights
+from diagrams.azure.identity import ActiveDirectory, ManagedIdentities
+from diagrams.azure.integration import APIManagement, AzureServiceBus, EventGridTopics, LogicApps
+from diagrams.azure.network import ApplicationGateway, CDNProfiles, Firewall, FrontDoors, LoadBalancers
+from diagrams.azure.security import KeyVaults, Sentinel
+from diagrams.azure.storage import BlobStorage, StorageAccounts
+from diagrams.azure.web import AppServices as WebAppServices
+
+from diagrams.generic.device import Mobile, Tablet
+from diagrams.onprem.client import Client, User, Users
+from diagrams.saas.identity import Auth0
+
+from src.taxonomy import CLASSES, CLASS_ID
+
+logger = logging.getLogger(__name__)
+
+POINTS_PER_INCH = 72.0
+
+# Pools por provedor: classe funcional -> [(construtor de ícone, rótulos)].
+# Os rótulos reproduzem a nomenclatura encontrada em diagramas reais.
+ICON_POOLS = {
+    "aws": {
+        "user": [(Users, ["Usuários", "Users", "Usuários SEI", "Clientes"]),
+                 (User, ["Admin", "Operador"]),
+                 (Mobile, ["App Mobile"]), (Client, ["Client"])],
+        "internet_gateway": [(CloudFront, ["Amazon CloudFront", "CDN"]),
+                             (InternetGateway, ["Internet Gateway"])],
+        "waf_shield": [(WAF, ["AWS WAF"]), (Shield, ["AWS Shield"])],
+        "load_balancer": [(ALB, ["Application Load Balancer", "ALB"]),
+                          (ELB, ["Elastic Load Balancer"]), (NLB, ["NLB"])],
+        "api_gateway": [(APIGateway, ["Amazon API Gateway", "API Gateway"])],
+        "compute": [(EC2, ["EC2", "API Server", "SEI / SIP", "App Server", "Web Server"]),
+                    (ECS, ["Amazon ECS", "Containers"]),
+                    (AutoScaling, ["Auto Scaling"])],
+        "serverless": [(Lambda, ["AWS Lambda", "Função Lambda"])],
+        "database": [(RDS, ["Amazon RDS (Primary)", "Amazon RDS (Secondary)", "RDS MySQL"]),
+                     (Aurora, ["Amazon Aurora"]), (Dynamodb, ["DynamoDB"])],
+        "cache": [(ElastiCache, ["Amazon ElastiCache", "ElastiCache (memcached)", "Redis"])],
+        "storage": [(S3, ["Amazon S3", "S3 Bucket"]),
+                    (EFS, ["Amazon EFS", "EFS Multi-AZ"]), (Backup, ["AWS Backup"])],
+        "queue_messaging": [(SQS, ["Amazon SQS", "Fila SQS"]), (SNS, ["Amazon SNS"]),
+                            (SES, ["Amazon SES", "Simple Email Service"])],
+        "auth_identity": [(IAM, ["AWS IAM"]), (KMS, ["AWS KMS", "Key Management Service"]),
+                          (Cognito, ["Amazon Cognito"])],
+        "monitoring": [(Cloudwatch, ["Amazon CloudWatch"]), (Cloudtrail, ["AWS CloudTrail"])],
+        "external_service": [(Auth0, ["SaaS Auth"]), (Tablet, ["Sistema Externo"])],
+    },
+    "azure": {
+        "user": [(Users, ["Usuários", "Developers"]), (User, ["Consumer"]),
+                 (Client, ["Browser"]), (Mobile, ["Mobile App"])],
+        "internet_gateway": [(CDNProfiles, ["Azure CDN"]), (FrontDoors, ["Front Door"])],
+        "waf_shield": [(Firewall, ["Azure Firewall", "WAF"])],
+        "load_balancer": [(LoadBalancers, ["Azure Load Balancer"]),
+                          (ApplicationGateway, ["Application Gateway"])],
+        "api_gateway": [(APIManagement, ["API Management", "API gateway"])],
+        "compute": [(VM, ["Virtual Machine", "VM Scale Set"]),
+                    (AppServices, ["App Service", "Developer portal"]),
+                    (LogicApps, ["Logic Apps", "Workflow"]),
+                    (ContainerInstances, ["Container Instances"])],
+        "serverless": [(FunctionApps, ["Azure Functions"])],
+        "database": [(SQLDatabases, ["Azure SQL Database"]), (CosmosDb, ["Cosmos DB"])],
+        "cache": [(CacheForRedis, ["Azure Cache for Redis"])],
+        "storage": [(BlobStorage, ["Blob Storage"]), (StorageAccounts, ["Storage Account"])],
+        "queue_messaging": [(AzureServiceBus, ["Service Bus"]), (EventGridTopics, ["Event Grid"])],
+        "auth_identity": [(ActiveDirectory, ["Microsoft Entra", "Entra ID"]),
+                          (KeyVaults, ["Key Vault"]), (ManagedIdentities, ["Managed Identity"])],
+        "monitoring": [(ApplicationInsights, ["App Insights"]), (Sentinel, ["Sentinel"])],
+        "external_service": [(WebAppServices, ["Azure services"]), (Auth0, ["SaaS services"]),
+                             (Tablet, ["REST / SOAP"])],
+    },
+}
+
+
+@dataclass(frozen=True)
+class BoundingBox:
+    class_name: str
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+    def to_yolo(self, width: int, height: int) -> str:
+        cx = (self.x0 + self.x1) / 2 / width
+        cy = (self.y0 + self.y1) / 2 / height
+        w = (self.x1 - self.x0) / width
+        h = (self.y1 - self.y0) / height
+        return f"{CLASS_ID[self.class_name]} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}"
+
+
+class NodeRegistry:
+    """Associa o id interno de cada nó Graphviz à sua classe funcional."""
+
+    def __init__(self) -> None:
+        self._by_node_id: dict[str, str] = {}
+
+    def add(self, provider: str, class_name: str):
+        constructor, labels = random.choice(ICON_POOLS[provider][class_name])
+        node = constructor(random.choice(labels))
+        self._by_node_id[node._id] = class_name
+        return node
+
+    def class_of(self, node_id: str) -> str | None:
+        return self._by_node_id.get(node_id)
+
+
+def _connect(source, target, dashed: bool = False):
+    if dashed:
+        source >> Edge(style="dashed", color="#666666") >> target
+    else:
+        source >> target
+    return target
+
+
+# ---------------------------------------------------------------------------
+# Templates de arquitetura.
+# Cada função monta um padrão realista com variação aleatória de composição.
+# ---------------------------------------------------------------------------
+
+def template_web_three_tier(provider: str, registry: NodeRegistry) -> None:
+    entry = registry.add(provider, "user")
+    if random.random() < 0.7:
+        entry = _connect(entry, registry.add(provider, "internet_gateway"))
+    if random.random() < 0.6:
+        entry = _connect(entry, registry.add(provider, "waf_shield"))
+
+    with Cluster(random.choice(["VPC", "Virtual Network", "Production"])):
+        balancer = _connect(entry, registry.add(provider, "load_balancer"))
+        with Cluster(random.choice(["Private Subnet", "App Tier"])):
+            servers = [registry.add(provider, "compute")
+                       for _ in range(random.randint(1, 3))]
+        data_stores = [registry.add(provider, "database")]
+        if random.random() < 0.6:
+            data_stores.append(registry.add(provider, "cache"))
+        if random.random() < 0.5:
+            data_stores.append(registry.add(provider, "storage"))
+        for server in servers:
+            balancer >> server
+            for store in data_stores:
+                server >> store
+
+    if random.random() < 0.5:
+        servers[0] >> registry.add(provider, "monitoring")
+
+
+def template_serverless_api(provider: str, registry: NodeRegistry) -> None:
+    gateway = _connect(registry.add(provider, "user"),
+                       registry.add(provider, "api_gateway"))
+    gateway >> registry.add(provider, "auth_identity")
+
+    functions = [registry.add(provider, "serverless")
+                 for _ in range(random.randint(1, 3))]
+    database = registry.add(provider, "database")
+    queue = registry.add(provider, "queue_messaging") if random.random() < 0.7 else None
+    storage = registry.add(provider, "storage") if random.random() < 0.5 else None
+    for fn in functions:
+        gateway >> fn
+        fn >> database
+        if queue:
+            fn >> queue
+        if storage:
+            fn >> storage
+
+
+def template_multi_az(provider: str, registry: NodeRegistry) -> None:
+    """Layout denso multi-AZ com coluna de governança (padrão da Figura 1)."""
+    entry = registry.add(provider, "user")
+    for edge_class in ("waf_shield", "internet_gateway", "waf_shield"):
+        if random.random() < 0.8:
+            entry = _connect(entry, registry.add(provider, edge_class))
+
+    zones = []
+    with Cluster(random.choice(["AWS Cloud", "Azure Cloud", "Cloud"])):
+        with Cluster("VPC"):
+            for zone_index in range(random.randint(2, 3)):
+                with Cluster(f"Availability Zone {chr(65 + zone_index)}"):
+                    balancer = registry.add(provider, "load_balancer")
+                    server = registry.add(provider, "compute")
+                    balancer >> server
+                    zones.append((balancer, server))
+            with Cluster("Data"):
+                stores = [registry.add(provider, "database")
+                          for _ in range(random.randint(1, 2))]
+                if random.random() < 0.8:
+                    stores.append(registry.add(provider, "cache"))
+                if random.random() < 0.7:
+                    stores.append(registry.add(provider, "storage"))
+            for _, server in zones:
+                for store in stores:
+                    server >> store
+        with Cluster("Governance"):
+            for side_class in ("monitoring", "monitoring", "auth_identity",
+                               "queue_messaging", "storage"):
+                if random.random() < 0.75:
+                    registry.add(provider, side_class)
+
+    entry >> zones[0][0]
+
+
+def template_api_management(provider: str, registry: NodeRegistry) -> None:
+    """Layout esparso horizontal de gestão de APIs (padrão da Figura 2)."""
+    consumer = registry.add(provider, "user")
+    identity = registry.add(provider, "auth_identity")
+    with Cluster("Resource group"):
+        gateway = registry.add(provider, "api_gateway")
+        workflow = registry.add(provider, "compute")
+        portal = registry.add(provider, "compute") if random.random() < 0.7 else None
+    with Cluster("Backend Systems"):
+        backends = [registry.add(provider, "external_service")
+                    for _ in range(random.randint(2, 4))]
+
+    _connect(consumer, gateway, dashed=random.random() < 0.4)
+    consumer >> identity
+    gateway >> workflow
+    if portal:
+        _connect(portal, gateway, dashed=True)
+    for backend in backends:
+        workflow >> backend
+
+
+def template_event_pipeline(provider: str, registry: NodeRegistry) -> None:
+    entry = registry.add(provider, "user")
+    if random.random() < 0.5:
+        entry = _connect(entry, registry.add(provider, "api_gateway"))
+    queue = _connect(entry, registry.add(provider, "queue_messaging"))
+
+    worker_class = "serverless" if random.random() < 0.5 else "compute"
+    workers = [registry.add(provider, worker_class)
+               for _ in range(random.randint(1, 2))]
+    database = registry.add(provider, "database")
+    storage = registry.add(provider, "storage")
+    monitor = registry.add(provider, "monitoring") if random.random() < 0.6 else None
+    for worker in workers:
+        queue >> worker
+        worker >> database
+        worker >> storage
+        if monitor:
+            worker >> monitor
+
+
+TEMPLATES = (
+    template_web_three_tier,
+    template_serverless_api,
+    template_multi_az,
+    template_api_management,
+    template_event_pipeline,
+)
+
+
+# ---------------------------------------------------------------------------
+# Renderização e extração de anotações
+# ---------------------------------------------------------------------------
+
+def extract_bounding_boxes(dot_source: str, image: Image.Image,
+                           registry: NodeRegistry) -> list[BoundingBox]:
+    """Converte posições do layout Graphviz em bounding boxes na imagem.
+
+    O JSON do Graphviz descreve o grafo em pontos tipográficos com origem no
+    canto inferior esquerdo e sem a margem (``pad``) aplicada no PNG. A escala
+    é derivada das dimensões reais da imagem, o que torna a conversão
+    independente do DPI de renderização.
+    """
+    layout = json.loads(subprocess.run(
+        ["dot", "-Tjson"], input=dot_source,
+        capture_output=True, text=True, check=True).stdout)
+
+    width, height = image.size
+    x_min, y_min, x_max, y_max = (float(v) for v in layout["bb"].split(","))
+    pad_points = float(layout.get("pad", "0")) * POINTS_PER_INCH
+    scale_x = width / (x_max - x_min + 2 * pad_points)
+    scale_y = height / (y_max - y_min + 2 * pad_points)
+
+    boxes: list[BoundingBox] = []
+    for node in layout.get("objects", []):
+        class_name = registry.class_of(node.get("name", ""))
+        if class_name is None or "pos" not in node:
+            continue
+        center_x, center_y = (float(v) for v in node["pos"].split(","))
+        half_w = float(node["width"]) * POINTS_PER_INCH / 2
+        half_h = float(node["height"]) * POINTS_PER_INCH / 2
+        boxes.append(BoundingBox(
+            class_name=class_name,
+            x0=max(0.0, (center_x - half_w - x_min + pad_points) * scale_x),
+            x1=min(float(width), (center_x + half_w - x_min + pad_points) * scale_x),
+            y0=max(0.0, height - (center_y + half_h - y_min + pad_points) * scale_y),
+            y1=min(float(height), height - (center_y - half_h - y_min + pad_points) * scale_y),
+        ))
+    return boxes
+
+
+def flatten_to_white(image_path: Path) -> Image.Image:
+    """Achata transparência sobre fundo branco para entrada consistente."""
+    image = Image.open(image_path)
+    if image.mode not in ("RGBA", "P"):
+        return image
+    background = Image.new("RGB", image.size, "white")
+    rgba = image.convert("RGBA")
+    background.paste(rgba, mask=rgba.split()[-1])
+    background.save(image_path)
+    return background
+
+
+def save_preview(image: Image.Image, boxes: list[BoundingBox],
+                 destination: Path) -> None:
+    preview = image.copy()
+    draw = ImageDraw.Draw(preview)
+    for box in boxes:
+        draw.rectangle([box.x0, box.y0, box.x1, box.y1], outline="red", width=3)
+        draw.text((box.x0, max(0, box.y0 - 14)), box.class_name, fill="red")
+    preview.save(destination)
+
+
+def render_sample(index: int, images_dir: Path, labels_dir: Path,
+                  preview_dir: Path | None) -> str:
+    provider = random.choice(("aws", "azure"))
+    template = random.choice(TEMPLATES)
+    direction = "LR" if template is template_api_management \
+        else random.choice(("TB", "LR", "TB"))
+    registry = NodeRegistry()
+    stem = f"synt_{index:05d}"
+
+    graph_attr = {
+        "nodesep": f"{random.uniform(0.3, 0.9):.2f}",
+        "ranksep": f"{random.uniform(0.4, 1.0):.2f}",
+        "bgcolor": random.choice(("white", "white", "transparent")),
+    }
+    with Diagram("", filename=str(images_dir / stem), show=False,
+                 direction=direction, outformat="png",
+                 graph_attr=graph_attr) as diagram:
+        template(provider, registry)
+        dot_source = diagram.dot.source
+
+    image_path = images_dir / f"{stem}.png"
+    image = flatten_to_white(image_path)
+    boxes = extract_bounding_boxes(dot_source, image, registry)
+
+    width, height = image.size
+    label_lines = [box.to_yolo(width, height) for box in boxes]
+    (labels_dir / f"{stem}.txt").write_text("\n".join(label_lines))
+
+    if preview_dir is not None:
+        save_preview(image, boxes, preview_dir / f"{stem}_preview.png")
+
+    return template.__name__
+
+
+def write_dataset_config(root: Path) -> None:
+    names = "\n".join(f"  {idx}: {name}" for idx, name in enumerate(CLASSES))
+    (root / "data.yaml").write_text(
+        f"path: .\ntrain: images/train\nval: images/val\nnames:\n{names}\n")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Gera diagramas sintéticos de arquitetura com anotações YOLO.")
+    parser.add_argument("--n", type=int, default=50,
+                        help="quantidade de imagens a gerar")
+    parser.add_argument("--out", type=Path, default=Path("dataset"),
+                        help="diretório de saída do dataset")
+    parser.add_argument("--preview", type=int, default=0,
+                        help="salva N imagens de auditoria com boxes desenhados")
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    random.seed(args.seed)
+
+    images_dir = args.out / "images" / "train"
+    labels_dir = args.out / "labels" / "train"
+    preview_dir = args.out / "previews" if args.preview else None
+    for directory in (images_dir, labels_dir, preview_dir):
+        if directory is not None:
+            directory.mkdir(parents=True, exist_ok=True)
+
+    template_counts: dict[str, int] = {}
+    for index in range(args.n):
+        use_preview = preview_dir if index < args.preview else None
+        template_name = render_sample(index, images_dir, labels_dir, use_preview)
+        template_counts[template_name] = template_counts.get(template_name, 0) + 1
+        if (index + 1) % 100 == 0:
+            logger.info("%d/%d imagens geradas", index + 1, args.n)
+
+    write_dataset_config(args.out)
+    logger.info("concluído: %s", template_counts)
+
+
+if __name__ == "__main__":
+    main()

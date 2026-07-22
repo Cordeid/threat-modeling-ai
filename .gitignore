@@ -1,0 +1,9 @@
+﻿@"
+.claude/
+CLAUDE.md
+.venv/
+runs/
+dataset/
+__pycache__/
+*.pt
+"@ | Set-Content -Path .gitignore -Encoding utf8
