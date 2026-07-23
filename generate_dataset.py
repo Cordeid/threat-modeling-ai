@@ -20,6 +20,7 @@ import json
 import logging
 import random
 import subprocess
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -75,6 +76,12 @@ LOOSE_LABELS = (
     "v1.2", "DRAFT", "Prod", "us-east-1", "brazilsouth", "Rev. 3",
     "Confidencial", "Internal Use Only", "Region A", "2024",
 )
+
+# Toggles de ablação (sessão 3, diagnóstico da regressão em arquitetura2):
+# permitem isolar a contribuição de cada mudança sem duplicar templates.
+# Controlados via --no-deep-nesting / --no-distractors em main().
+DEEP_NESTING = True
+DISTRACTORS_ENABLED = True
 
 # Pools por provedor: classe funcional -> [(construtor de ícone, rótulos)].
 # Os rótulos reproduzem a nomenclatura encontrada em diagramas reais.
@@ -173,12 +180,16 @@ def _connect(source, target, dashed: bool = False):
 
 def scatter_locks(count: int = 1) -> None:
     """Insere cadeados de segurança sem anotação, tipicamente em borda de subnet."""
+    if not DISTRACTORS_ENABLED:
+        return
     for _ in range(count):
         SslPadlock("")
 
 
 def scatter_floating_distractors(provider: str) -> None:
     """Insere logos de provedor e ícones genéricos de rede soltos no canvas."""
+    if not DISTRACTORS_ENABLED:
+        return
     for _ in range(random.randint(1, 3)):
         if random.random() < 0.5:
             constructor = random.choice(DISTRACTOR_LOGOS[provider])
@@ -189,6 +200,8 @@ def scatter_floating_distractors(provider: str) -> None:
 
 def draw_loose_elements(image: Image.Image) -> Image.Image:
     """Desenha labels soltos e setas decorativas via PIL, sem contrapartida anotada."""
+    if not DISTRACTORS_ENABLED:
+        return image
     canvas = image.copy()
     draw = ImageDraw.Draw(canvas)
     width, height = canvas.size
@@ -247,7 +260,9 @@ def template_web_three_tier(provider: str, registry: NodeRegistry) -> None:
     if random.random() < 0.6:
         entry = _connect(entry, registry.add(provider, "waf_shield"))
 
-    with Cluster(random.choice(["AWS Account", "Azure Subscription", "Cloud"])):
+    outer = Cluster(random.choice(["AWS Account", "Azure Subscription", "Cloud"])) \
+        if DEEP_NESTING else nullcontext()
+    with outer:
         with Cluster(random.choice(["VPC", "Virtual Network", "Production"])):
             balancer = _connect(entry, registry.add(provider, "load_balancer"))
             with Cluster(random.choice(["Private Subnet", "App Tier"])):
@@ -300,7 +315,9 @@ def template_multi_az(provider: str, registry: NodeRegistry) -> None:
         with Cluster("VPC"):
             for zone_index in range(random.randint(2, 3)):
                 with Cluster(f"Availability Zone {chr(65 + zone_index)}"):
-                    with Cluster(random.choice(["Subnet", "Private Subnet"])):
+                    subnet = Cluster(random.choice(["Subnet", "Private Subnet"])) \
+                        if DEEP_NESTING else nullcontext()
+                    with subnet:
                         balancer = registry.add(provider, "load_balancer")
                         server = registry.add(provider, "compute")
                         balancer >> server
@@ -318,7 +335,8 @@ def template_multi_az(provider: str, registry: NodeRegistry) -> None:
                 for store in stores:
                     server >> store
         with Cluster("Governance"):
-            with Cluster("Compliance"):
+            compliance = Cluster("Compliance") if DEEP_NESTING else nullcontext()
+            with compliance:
                 for side_class in ("monitoring", "monitoring", "auth_identity"):
                     if random.random() < 0.75:
                         registry.add(provider, side_class)
@@ -333,20 +351,26 @@ def template_api_management(provider: str, registry: NodeRegistry) -> None:
     """Layout esparso horizontal de gestão de APIs (padrão da Figura 2)."""
     consumer = registry.add(provider, "user")
     identity = registry.add(provider, "auth_identity")
-    with Cluster(random.choice(["Azure Subscription", "AWS Account", "Platform"])):
+    outer = Cluster(random.choice(["Azure Subscription", "AWS Account", "Platform"])) \
+        if DEEP_NESTING else nullcontext()
+    with outer:
         with Cluster("Resource group"):
             gateway = registry.add(provider, "api_gateway")
             workflow = registry.add(provider, "compute")
             portal = registry.add(provider, "compute") if random.random() < 0.7 else None
         with Cluster("Backend Systems"):
             backends = []
-            with Cluster("Partner APIs"):
+            partner = Cluster("Partner APIs") if DEEP_NESTING else nullcontext()
+            with partner:
                 backends += [registry.add(provider, "external_service")
                             for _ in range(random.randint(1, 2))]
-            if random.random() < 0.6:
+            if DEEP_NESTING and random.random() < 0.6:
                 with Cluster("Internal Services"):
                     backends += [registry.add(provider, "external_service")
                                 for _ in range(random.randint(1, 2))]
+            elif not DEEP_NESTING:
+                backends += [registry.add(provider, "external_service")
+                            for _ in range(random.randint(1, 2))]
 
     _connect(consumer, gateway, dashed=random.random() < 0.4)
     consumer >> identity
@@ -515,7 +539,15 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--degrade", action="store_true",
                         help="aplica artefatos de screenshot (JPEG/ruído) em ~40%% das imagens")
+    parser.add_argument("--no-deep-nesting", action="store_true",
+                        help="ablação: reverte templates ao nível de aninhamento da v0")
+    parser.add_argument("--no-distractors", action="store_true",
+                        help="ablação: desativa cadeados/logos/labels/setas sem anotação")
     args = parser.parse_args()
+
+    global DEEP_NESTING, DISTRACTORS_ENABLED
+    DEEP_NESTING = not args.no_deep_nesting
+    DISTRACTORS_ENABLED = not args.no_distractors
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     random.seed(args.seed)
