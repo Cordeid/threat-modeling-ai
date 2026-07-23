@@ -15,6 +15,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import logging
 import random
@@ -22,6 +23,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 from diagrams import Cluster, Diagram, Edge
@@ -29,6 +31,7 @@ from diagrams import Cluster, Diagram, Edge
 from diagrams.aws.compute import EC2, ECS, AutoScaling, Lambda
 from diagrams.aws.database import Aurora, Dynamodb, ElastiCache, RDS
 from diagrams.aws.engagement import SES
+from diagrams.aws.general import InternetAlt1, InternetAlt2, Marketplace, SslPadlock, Toolkit
 from diagrams.aws.integration import SNS, SQS
 from diagrams.aws.management import Cloudtrail, Cloudwatch
 from diagrams.aws.network import ALB, ELB, NLB, APIGateway, CloudFront, InternetGateway
@@ -38,6 +41,8 @@ from diagrams.aws.storage import EFS, S3, Backup
 from diagrams.azure.compute import VM, AppServices, ContainerInstances, FunctionApps
 from diagrams.azure.database import CacheForRedis, CosmosDb, SQLDatabases
 from diagrams.azure.devops import ApplicationInsights
+from diagrams.azure.general import Cubes, Toolbox
+from diagrams.azure.general import Marketplace as AzureMarketplace
 from diagrams.azure.identity import ActiveDirectory, ManagedIdentities
 from diagrams.azure.integration import APIManagement, AzureServiceBus, EventGridTopics, LogicApps
 from diagrams.azure.network import ApplicationGateway, CDNProfiles, Firewall, FrontDoors, LoadBalancers
@@ -46,6 +51,7 @@ from diagrams.azure.storage import BlobStorage, StorageAccounts
 from diagrams.azure.web import AppServices as WebAppServices
 
 from diagrams.generic.device import Mobile, Tablet
+from diagrams.generic.network import Router, Subnet, Switch, VPN
 from diagrams.onprem.client import Client, User, Users
 from diagrams.saas.identity import Auth0
 
@@ -54,6 +60,21 @@ from src.taxonomy import CLASSES, CLASS_ID
 logger = logging.getLogger(__name__)
 
 POINTS_PER_INCH = 72.0
+
+# Ícones inseridos como distratores: nós Graphviz reais, porém nunca passados
+# por ``NodeRegistry.add``, portanto ausentes do JSON de layout anotado e sem
+# bounding box. Objetivo: o modelo aprender a ignorar cadeados de segurança,
+# marcas d'água de provedor e ícones genéricos de rede/topologia.
+DISTRACTOR_LOGOS = {
+    "aws": (Marketplace, InternetAlt1, InternetAlt2, Toolkit),
+    "azure": (AzureMarketplace, Cubes, Toolbox),
+}
+GENERIC_NETWORK_ICONS = (Router, Switch, Subnet, VPN)
+
+LOOSE_LABELS = (
+    "v1.2", "DRAFT", "Prod", "us-east-1", "brazilsouth", "Rev. 3",
+    "Confidencial", "Internal Use Only", "Region A", "2024",
+)
 
 # Pools por provedor: classe funcional -> [(construtor de ícone, rótulos)].
 # Os rótulos reproduzem a nomenclatura encontrada em diagramas reais.
@@ -150,6 +171,70 @@ def _connect(source, target, dashed: bool = False):
     return target
 
 
+def scatter_locks(count: int = 1) -> None:
+    """Insere cadeados de segurança sem anotação, tipicamente em borda de subnet."""
+    for _ in range(count):
+        SslPadlock("")
+
+
+def scatter_floating_distractors(provider: str) -> None:
+    """Insere logos de provedor e ícones genéricos de rede soltos no canvas."""
+    for _ in range(random.randint(1, 3)):
+        if random.random() < 0.5:
+            constructor = random.choice(DISTRACTOR_LOGOS[provider])
+        else:
+            constructor = random.choice(GENERIC_NETWORK_ICONS)
+        constructor("")
+
+
+def draw_loose_elements(image: Image.Image) -> Image.Image:
+    """Desenha labels soltos e setas decorativas via PIL, sem contrapartida anotada."""
+    canvas = image.copy()
+    draw = ImageDraw.Draw(canvas)
+    width, height = canvas.size
+
+    for _ in range(random.randint(0, 2)):
+        text = random.choice(LOOSE_LABELS)
+        position = (random.randint(10, max(10, width - 100)),
+                   random.randint(10, max(10, height - 30)))
+        draw.text(position, text, fill=random.choice(("#888888", "#aaaaaa", "#666666")))
+
+    for _ in range(random.randint(0, 2)):
+        x0, y0 = random.randint(0, width), random.randint(0, height)
+        x1 = x0 + random.randint(-150, 150)
+        y1 = y0 + random.randint(-150, 150)
+        draw.line([(x0, y0), (x1, y1)], fill="#999999", width=2)
+        draw.polygon([(x1, y1), (x1 - 6, y1 - 3), (x1 - 6, y1 + 3)], fill="#999999")
+
+    return canvas
+
+
+def degrade_image(image: Image.Image) -> Image.Image:
+    """Simula artefatos de captura de tela de PDF: compressão JPEG, reamostragem e ruído.
+
+    As imagens de avaliação do hackathon são screenshots, não renders limpos;
+    sem essa degradação o gerador sintético tem gap de domínio contra elas.
+    """
+    work = image.convert("RGB")
+
+    buffer = io.BytesIO()
+    work.save(buffer, format="JPEG", quality=random.randint(50, 80))
+    buffer.seek(0)
+    work = Image.open(buffer).convert("RGB")
+
+    if random.random() < 0.6:
+        scale = random.uniform(0.5, 0.8)
+        small_size = (max(1, int(work.width * scale)), max(1, int(work.height * scale)))
+        work = work.resize(small_size, Image.BILINEAR).resize(image.size, Image.BILINEAR)
+
+    if random.random() < 0.5:
+        noise = np.random.normal(0, random.uniform(3, 10), (work.height, work.width, 3))
+        noisy = np.asarray(work).astype(np.float32) + noise
+        work = Image.fromarray(np.clip(noisy, 0, 255).astype(np.uint8))
+
+    return work
+
+
 # ---------------------------------------------------------------------------
 # Templates de arquitetura.
 # Cada função monta um padrão realista com variação aleatória de composição.
@@ -162,20 +247,23 @@ def template_web_three_tier(provider: str, registry: NodeRegistry) -> None:
     if random.random() < 0.6:
         entry = _connect(entry, registry.add(provider, "waf_shield"))
 
-    with Cluster(random.choice(["VPC", "Virtual Network", "Production"])):
-        balancer = _connect(entry, registry.add(provider, "load_balancer"))
-        with Cluster(random.choice(["Private Subnet", "App Tier"])):
-            servers = [registry.add(provider, "compute")
-                       for _ in range(random.randint(1, 3))]
-        data_stores = [registry.add(provider, "database")]
-        if random.random() < 0.6:
-            data_stores.append(registry.add(provider, "cache"))
-        if random.random() < 0.5:
-            data_stores.append(registry.add(provider, "storage"))
-        for server in servers:
-            balancer >> server
-            for store in data_stores:
-                server >> store
+    with Cluster(random.choice(["AWS Account", "Azure Subscription", "Cloud"])):
+        with Cluster(random.choice(["VPC", "Virtual Network", "Production"])):
+            balancer = _connect(entry, registry.add(provider, "load_balancer"))
+            with Cluster(random.choice(["Private Subnet", "App Tier"])):
+                servers = [registry.add(provider, "compute")
+                           for _ in range(random.randint(1, 3))]
+                if random.random() < 0.6:
+                    scatter_locks(random.randint(1, 2))
+            data_stores = [registry.add(provider, "database")]
+            if random.random() < 0.6:
+                data_stores.append(registry.add(provider, "cache"))
+            if random.random() < 0.5:
+                data_stores.append(registry.add(provider, "storage"))
+            for server in servers:
+                balancer >> server
+                for store in data_stores:
+                    server >> store
 
     if random.random() < 0.5:
         servers[0] >> registry.add(provider, "monitoring")
@@ -212,9 +300,12 @@ def template_multi_az(provider: str, registry: NodeRegistry) -> None:
         with Cluster("VPC"):
             for zone_index in range(random.randint(2, 3)):
                 with Cluster(f"Availability Zone {chr(65 + zone_index)}"):
-                    balancer = registry.add(provider, "load_balancer")
-                    server = registry.add(provider, "compute")
-                    balancer >> server
+                    with Cluster(random.choice(["Subnet", "Private Subnet"])):
+                        balancer = registry.add(provider, "load_balancer")
+                        server = registry.add(provider, "compute")
+                        balancer >> server
+                        if random.random() < 0.7:
+                            scatter_locks(1)
                     zones.append((balancer, server))
             with Cluster("Data"):
                 stores = [registry.add(provider, "database")
@@ -227,8 +318,11 @@ def template_multi_az(provider: str, registry: NodeRegistry) -> None:
                 for store in stores:
                     server >> store
         with Cluster("Governance"):
-            for side_class in ("monitoring", "monitoring", "auth_identity",
-                               "queue_messaging", "storage"):
+            with Cluster("Compliance"):
+                for side_class in ("monitoring", "monitoring", "auth_identity"):
+                    if random.random() < 0.75:
+                        registry.add(provider, side_class)
+            for side_class in ("queue_messaging", "storage"):
                 if random.random() < 0.75:
                     registry.add(provider, side_class)
 
@@ -239,13 +333,20 @@ def template_api_management(provider: str, registry: NodeRegistry) -> None:
     """Layout esparso horizontal de gestão de APIs (padrão da Figura 2)."""
     consumer = registry.add(provider, "user")
     identity = registry.add(provider, "auth_identity")
-    with Cluster("Resource group"):
-        gateway = registry.add(provider, "api_gateway")
-        workflow = registry.add(provider, "compute")
-        portal = registry.add(provider, "compute") if random.random() < 0.7 else None
-    with Cluster("Backend Systems"):
-        backends = [registry.add(provider, "external_service")
-                    for _ in range(random.randint(2, 4))]
+    with Cluster(random.choice(["Azure Subscription", "AWS Account", "Platform"])):
+        with Cluster("Resource group"):
+            gateway = registry.add(provider, "api_gateway")
+            workflow = registry.add(provider, "compute")
+            portal = registry.add(provider, "compute") if random.random() < 0.7 else None
+        with Cluster("Backend Systems"):
+            backends = []
+            with Cluster("Partner APIs"):
+                backends += [registry.add(provider, "external_service")
+                            for _ in range(random.randint(1, 2))]
+            if random.random() < 0.6:
+                with Cluster("Internal Services"):
+                    backends += [registry.add(provider, "external_service")
+                                for _ in range(random.randint(1, 2))]
 
     _connect(consumer, gateway, dashed=random.random() < 0.4)
     consumer >> identity
@@ -354,7 +455,7 @@ def save_preview(image: Image.Image, boxes: list[BoundingBox],
 
 
 def render_sample(index: int, images_dir: Path, labels_dir: Path,
-                  preview_dir: Path | None) -> str:
+                  preview_dir: Path | None, degrade: bool) -> str:
     provider = random.choice(("aws", "azure"))
     template = random.choice(TEMPLATES)
     direction = "LR" if template is template_api_management \
@@ -371,11 +472,17 @@ def render_sample(index: int, images_dir: Path, labels_dir: Path,
                  direction=direction, outformat="png",
                  graph_attr=graph_attr) as diagram:
         template(provider, registry)
+        scatter_floating_distractors(provider)
         dot_source = diagram.dot.source
 
     image_path = images_dir / f"{stem}.png"
     image = flatten_to_white(image_path)
     boxes = extract_bounding_boxes(dot_source, image, registry)
+
+    image = draw_loose_elements(image)
+    if degrade and random.random() < 0.4:
+        image = degrade_image(image)
+    image.save(image_path)
 
     width, height = image.size
     label_lines = [box.to_yolo(width, height) for box in boxes]
@@ -406,6 +513,8 @@ def main() -> None:
     parser.add_argument("--preview", type=int, default=0,
                         help="salva N imagens de auditoria com boxes desenhados")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--degrade", action="store_true",
+                        help="aplica artefatos de screenshot (JPEG/ruído) em ~40%% das imagens")
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -421,7 +530,8 @@ def main() -> None:
     template_counts: dict[str, int] = {}
     for index in range(args.n):
         use_preview = preview_dir if index < args.preview else None
-        template_name = render_sample(index, images_dir, labels_dir, use_preview)
+        template_name = render_sample(index, images_dir, labels_dir,
+                                      use_preview, args.degrade)
         template_counts[template_name] = template_counts.get(template_name, 0) + 1
         if (index + 1) % 100 == 0:
             logger.info("%d/%d imagens geradas", index + 1, args.n)

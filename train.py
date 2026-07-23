@@ -9,15 +9,27 @@ Configuração calibrada para o domínio de diagramas técnicos:
   sintético de screenshots reais (compressão, reamostragem).
 """
 
+import argparse
+
 from ultralytics import YOLO
 
 
 def main() -> None:
-    model = YOLO("yolo11s.pt")
+    parser = argparse.ArgumentParser(
+        description="Treina (ou faz fine-tune do) detector de componentes de arquitetura.")
+    parser.add_argument("--model", default="yolo11s.pt",
+                        help="pesos iniciais: yolo11s.pt (do zero) ou best.pt de um treino anterior (fine-tune)")
+    parser.add_argument("--data", default="dataset/data.yaml")
+    parser.add_argument("--epochs", type=int, default=100)
+    parser.add_argument("--patience", type=int, default=25)
+    parser.add_argument("--name", default="threat_detector")
+    args = parser.parse_args()
+
+    model = YOLO(args.model)
     model.train(
-        data="dataset/data.yaml",
+        data=args.data,
         imgsz=1280,
-        epochs=100,
+        epochs=args.epochs,
         batch=4,
         device=0,
         # workers baixo: o arquivo de paginacao do Windows nesta maquina e
@@ -30,8 +42,8 @@ def main() -> None:
         degrees=0.0, shear=0.0, perspective=0.0, flipud=0.0, fliplr=0.0,
         scale=0.4, translate=0.1, mosaic=0.6, close_mosaic=20,
         hsv_h=0.01, hsv_s=0.3, hsv_v=0.3,
-        patience=25,
-        name="threat_detector",
+        patience=args.patience,
+        name=args.name,
     )
     metrics = model.val(imgsz=1280)
     print(metrics.box.maps)
