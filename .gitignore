@@ -5,3 +5,4 @@ runs/
 dataset/
 __pycache__/
 *.pt
+train_output.log
