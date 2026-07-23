@@ -7,5 +7,4 @@ dataset_v*/
 dados_reais/
 __pycache__/
 *.pt
-*_gen.log
-train_output.log
+*.log
