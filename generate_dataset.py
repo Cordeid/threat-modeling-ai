@@ -388,9 +388,12 @@ def render_sample(index: int, images_dir: Path, labels_dir: Path,
 
 
 def write_dataset_config(root: Path) -> None:
+    # Caminho absoluto: "path: ." só resolve corretamente se o treino for
+    # executado com cwd = root; train.py roda a partir da raiz do projeto.
     names = "\n".join(f"  {idx}: {name}" for idx, name in enumerate(CLASSES))
     (root / "data.yaml").write_text(
-        f"path: .\ntrain: images/train\nval: images/val\nnames:\n{names}\n")
+        f"path: {root.resolve().as_posix()}\ntrain: images/train\n"
+        f"val: images/val\nnames:\n{names}\n")
 
 
 def main() -> None:
