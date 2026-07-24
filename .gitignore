@@ -5,6 +5,7 @@ runs/
 dataset/
 dataset_v*/
 dados_reais/
+dados_reais_anotados/
 __pycache__/
 *.pt
 *.log
