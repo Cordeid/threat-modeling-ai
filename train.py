@@ -23,6 +23,8 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--patience", type=int, default=25)
     parser.add_argument("--name", default="threat_detector")
+    parser.add_argument("--batch", type=int, default=4,
+                        help="reduzir para 2 se OOM em imgsz=1280")
     args = parser.parse_args()
 
     model = YOLO(args.model)
@@ -30,7 +32,7 @@ def main() -> None:
         data=args.data,
         imgsz=1280,
         epochs=args.epochs,
-        batch=4,
+        batch=args.batch,
         device=0,
         # workers baixo: o arquivo de paginacao do Windows nesta maquina e
         # pequeno (~4 GB) e cada worker carrega a stack CUDA inteira,

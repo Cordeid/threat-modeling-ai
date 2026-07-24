@@ -153,6 +153,9 @@ def main() -> None:
                         help="quantas cópias de cada imagem real de treino entram no dataset")
     parser.add_argument("--audit-previews", type=int, default=3,
                         help="quantas imagens reais com boxes desenhadas salvar para auditoria")
+    parser.add_argument("--real-val-count", type=int, default=None,
+                        help="quantidade absoluta de imagens reais para validação "
+                             "(sobrepõe REAL_VAL_FRACTION); o resto vai para o treino")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -199,7 +202,8 @@ def main() -> None:
                        "(rode de novo depois de gerar o sintético)", args.synth)
         return
 
-    split_point = round(len(pairs) * REAL_VAL_FRACTION)
+    split_point = (args.real_val_count if args.real_val_count is not None
+                  else round(len(pairs) * REAL_VAL_FRACTION))
     real_val = pairs[:split_point]
     real_train = pairs[split_point:]
 
