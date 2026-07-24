@@ -4,6 +4,7 @@ CLAUDE.md
 runs/
 dataset/
 dataset_v*/
+dataset_abl_*/
 dados_reais/
 dados_reais_anotados/
 __pycache__/
