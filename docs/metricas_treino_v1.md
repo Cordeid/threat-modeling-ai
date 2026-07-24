@@ -72,12 +72,52 @@ Precision e recall pioraram. Comparando detecção a detecção:
 - Dos 4 `external_service` da "Backend Systems", nenhum foi classificado
   corretamente em v1 (mesma falha da v0, sem melhora).
 
-Hipótese: `arquitetura2.png` é um render vetorial limpo (guia de referência
-Microsoft), sem artefatos de compressão — o oposto do perfil que o
-`--degrade` foi desenhado para aproximar (`arquitetura1.png`, que já tem
-aparência de screenshot). Aplicar degradação em ~40% do dataset pode ter
-deslocado o modelo para longe das estatísticas de imagem "limpas" que
-`arquitetura2.png` exibe, trocando uma causa de domain gap por outra em
-sentido oposto. Não investigado a fundo nesta sessão — decisão sobre como
-corrigir (reduzir taxa/intensidade de degradação, balancear com mais
-exemplos "limpos", ou mais epochs) fica para a próxima sessão.
+Hipótese original (não confirmada, ver ablation study abaixo): `--degrade`
+teria deslocado o modelo para longe das estatísticas "limpas" de
+`arquitetura2.png`. O ablation study isolou as 3 variáveis e mostrou uma
+causa mais específica.
+
+## Ablation study: isolando a causa da regressão em arquitetura2
+
+Para não "gerar dataset no escuro", 3 datasets pequenos (n=800, fine-tune de
+12 epochs a partir do mesmo `best.pt` v0) isolaram cada mudança:
+
+| Modelo | Config | arq1 Precision | arq1 Recall | arq2 Precision | arq2 Recall |
+|---|---|---|---|---|---|
+| v0 | baseline | 72,4% (21/29) | 100% | 33,3% (3/9) | 30% (3/10) |
+| v1 | distratores+aninhamento+degrade (n=2500, 30ep) | 95,5% (21/22) | 100% | 28,6% (2/7) | 20% (2/10) |
+| abl_a | distratores+aninhamento, **sem** degrade | 95,5% (21/22) | 100% | 40,0% (2/5) | 20% (2/10) |
+| abl_b | degrade+distratores, aninhamento **revertido p/ v0** | **100% (21/21)** | 100% | **66,7% (2/3)** | 20% (2/10) |
+| abl_c | degrade+aninhamento, **sem** distratores | 80,8% (21/26) | 100% | 25,0% (2/8) | 20% (2/10) |
+
+Conclusões:
+
+- **A melhora de precision em arquitetura1 é causada pelos distratores**, não
+  pelo aninhamento nem pela degradação. `abl_c` (única variante sem
+  distratores) é a pior do grupo em arquitetura1 (80,8%, 5 FP) apesar de ter
+  degrade+aninhamento; todas as variantes com distratores ficam em ≥95,5%.
+- **A queda de recall em arquitetura2 (30%→20%) não é causada por nenhuma das
+  3 mudanças especificamente** — ela aparece igualmente em `abl_a`, `abl_b`,
+  `abl_c` e `v1`, ou seja, em qualquer variante que passe por fine-tune
+  adicional a partir do checkpoint v0. A hipótese mais provável é deriva de
+  pesos ("catastrophic forgetting" parcial): o v0 acertava 3/10 componentes
+  reais em arquitetura2 por um ajuste frágil que qualquer fine-tune adicional
+  desfaz, independente do dataset usado. Corrigir isso provavelmente exige
+  dados reais (fine-tune com imagens reais anotadas), não mais augmentation
+  sintética.
+- **O aninhamento profundo piora a precision em arquitetura2** (mais falsos
+  positivos): `abl_b` (aninhamento revertido para o nível da v0) tem o melhor
+  resultado do grupo em arquitetura2 (66,7% precision, 1 FP); `abl_c`
+  (aninhamento presente, sem distratores) tem o pior (25%, 6 FP). Hipótese:
+  o aninhamento denso favorece o padrão multi-AZ/dense da arquitetura1, mas o
+  layout esparso da arquitetura2 ("Backend Systems" com poucas caixas) sofre
+  mais com um modelo enviesado para esperar clusters densos.
+
+Recomendação para a próxima sessão: manter distratores (resolve a causa raiz
+nº1 sem efeito colateral negativo observado); reconsiderar o aninhamento
+profundo generalizado — talvez restringi-lo aos templates que imitam
+arquitetura1 (multi-AZ) e manter `template_api_management` mais raso, já que
+é o template que mais se parece com arquitetura2; e não esperar que mais
+augmentation sintética resolva o recall de arquitetura2 — isso parece exigir
+imagens reais anotadas (`dados_reais/`, já presente no repo mas ainda não
+usado no pipeline de treino).
