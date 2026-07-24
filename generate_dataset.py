@@ -77,8 +77,11 @@ LOOSE_LABELS = (
     "Confidencial", "Internal Use Only", "Region A", "2024",
 )
 
-# Toggles de ablação (sessão 3, diagnóstico da regressão em arquitetura2):
-# permitem isolar a contribuição de cada mudança sem duplicar templates.
+# Toggles de ablação (sessão 3, diagnóstico da regressão em arquitetura2).
+# DEEP_NESTING agora só afeta template_multi_az: o ablation study mostrou que
+# aninhamento profundo em template_web_three_tier/template_api_management
+# piora precision em arquitetura2 sem ganho compensatório, então essas duas
+# voltaram ao nível raso da v0 de forma permanente (não controlado por flag).
 # Controlados via --no-deep-nesting / --no-distractors em main().
 DEEP_NESTING = True
 DISTRACTORS_ENABLED = True
@@ -260,25 +263,26 @@ def template_web_three_tier(provider: str, registry: NodeRegistry) -> None:
     if random.random() < 0.6:
         entry = _connect(entry, registry.add(provider, "waf_shield"))
 
-    outer = Cluster(random.choice(["AWS Account", "Azure Subscription", "Cloud"])) \
-        if DEEP_NESTING else nullcontext()
-    with outer:
-        with Cluster(random.choice(["VPC", "Virtual Network", "Production"])):
-            balancer = _connect(entry, registry.add(provider, "load_balancer"))
-            with Cluster(random.choice(["Private Subnet", "App Tier"])):
-                servers = [registry.add(provider, "compute")
-                           for _ in range(random.randint(1, 3))]
-                if random.random() < 0.6:
-                    scatter_locks(random.randint(1, 2))
-            data_stores = [registry.add(provider, "database")]
+    # Aninhamento raso (nível v0): o ablation study da sessão 3 mostrou que o
+    # aninhamento profundo piora precision na arquitetura2 sem ganho aqui.
+    # Só template_multi_az mantém aninhamento profundo (controlado por
+    # DEEP_NESTING) - é o template que reproduz o padrão real da arquitetura1.
+    with Cluster(random.choice(["VPC", "Virtual Network", "Production"])):
+        balancer = _connect(entry, registry.add(provider, "load_balancer"))
+        with Cluster(random.choice(["Private Subnet", "App Tier"])):
+            servers = [registry.add(provider, "compute")
+                       for _ in range(random.randint(1, 3))]
             if random.random() < 0.6:
-                data_stores.append(registry.add(provider, "cache"))
-            if random.random() < 0.5:
-                data_stores.append(registry.add(provider, "storage"))
-            for server in servers:
-                balancer >> server
-                for store in data_stores:
-                    server >> store
+                scatter_locks(random.randint(1, 2))
+        data_stores = [registry.add(provider, "database")]
+        if random.random() < 0.6:
+            data_stores.append(registry.add(provider, "cache"))
+        if random.random() < 0.5:
+            data_stores.append(registry.add(provider, "storage"))
+        for server in servers:
+            balancer >> server
+            for store in data_stores:
+                server >> store
 
     if random.random() < 0.5:
         servers[0] >> registry.add(provider, "monitoring")
@@ -351,26 +355,16 @@ def template_api_management(provider: str, registry: NodeRegistry) -> None:
     """Layout esparso horizontal de gestão de APIs (padrão da Figura 2)."""
     consumer = registry.add(provider, "user")
     identity = registry.add(provider, "auth_identity")
-    outer = Cluster(random.choice(["Azure Subscription", "AWS Account", "Platform"])) \
-        if DEEP_NESTING else nullcontext()
-    with outer:
-        with Cluster("Resource group"):
-            gateway = registry.add(provider, "api_gateway")
-            workflow = registry.add(provider, "compute")
-            portal = registry.add(provider, "compute") if random.random() < 0.7 else None
-        with Cluster("Backend Systems"):
-            backends = []
-            partner = Cluster("Partner APIs") if DEEP_NESTING else nullcontext()
-            with partner:
-                backends += [registry.add(provider, "external_service")
-                            for _ in range(random.randint(1, 2))]
-            if DEEP_NESTING and random.random() < 0.6:
-                with Cluster("Internal Services"):
-                    backends += [registry.add(provider, "external_service")
-                                for _ in range(random.randint(1, 2))]
-            elif not DEEP_NESTING:
-                backends += [registry.add(provider, "external_service")
-                            for _ in range(random.randint(1, 2))]
+    # Aninhamento raso (nível v0): ver nota em template_web_three_tier. Este é
+    # justamente o template que mais se parece com a arquitetura2, onde o
+    # ablation study mostrou que o aninhamento profundo piora precision.
+    with Cluster("Resource group"):
+        gateway = registry.add(provider, "api_gateway")
+        workflow = registry.add(provider, "compute")
+        portal = registry.add(provider, "compute") if random.random() < 0.7 else None
+    with Cluster("Backend Systems"):
+        backends = [registry.add(provider, "external_service")
+                    for _ in range(random.randint(2, 4))]
 
     _connect(consumer, gateway, dashed=random.random() < 0.4)
     consumer >> identity
@@ -540,7 +534,7 @@ def main() -> None:
     parser.add_argument("--degrade", action="store_true",
                         help="aplica artefatos de screenshot (JPEG/ruído) em ~40%% das imagens")
     parser.add_argument("--no-deep-nesting", action="store_true",
-                        help="ablação: reverte templates ao nível de aninhamento da v0")
+                        help="ablação: reverte template_multi_az ao nível de aninhamento da v0")
     parser.add_argument("--no-distractors", action="store_true",
                         help="ablação: desativa cadeados/logos/labels/setas sem anotação")
     args = parser.parse_args()
