@@ -57,7 +57,8 @@ python split_dataset.py dataset
 python train.py
 
 # 4. avaliação: imagem → relatório (objetivos 1, 2 e 6)
-python analyze.py --image arquitetura_teste.png --weights runs/detect/threat_detector/weights/best.pt --out relatorio.md
+# usa por padrão o modelo final (models/threat_detector_final.pt)
+python analyze.py --image arquitetura_teste.png --out relatorio.md
 
 # alternativa sem GPU/modelo: valida o motor STRIDE com detecções simuladas
 python analyze.py --mock samples/figura1_mock.json --out relatorio.md
@@ -65,6 +66,26 @@ python analyze.py --mock samples/figura1_mock.json --out relatorio.md
 # 5. demo interativa
 streamlit run app.py
 ```
+
+## Modelo final
+
+O modelo em produção (`models/threat_detector_final.pt`, default de `analyze.py`
+e `app.py`) é o resultado de um processo iterativo de correção de domain gap
+documentado em `docs/metricas_treino_v0.md`, `v1.md` e `v2.md`: distratores
+não anotados (cadeados, logos, ícones de rede) para reduzir falsos positivos,
+aninhamento profundo de clusters restrito ao template que reproduz o padrão
+multi-AZ, degradação de screenshot, e um ablation study que isolou a
+contribuição de cada mudança antes de decidir o que manter.
+
+| Modelo | arquitetura1 Precision | arquitetura1 Recall | arquitetura2 Precision | arquitetura2 Recall |
+|---|---|---|---|---|
+| baseline (v0) | 72,4% | 100% | 33,3% | 30% |
+| **final (promovido)** | **100%** | **100%** | **66,7%** | 20% |
+
+Relatórios de exemplo gerados com o modelo final: `relatorio_arquitetura1.md`
+e `relatorio_arquitetura2.md` (raiz do repo). Detalhes completos, incluindo o
+ablation study e a justificativa de não incorporar os dados reais anotados
+(diluição do ajuste fino num treino maior), em `docs/metricas_treino_v2.md`.
 
 ## Documentação de decisões (ADRs)
 
@@ -86,11 +107,20 @@ anotação automática (002), detector local vs. serviço gerenciado (003) e
 ```
 ├── generate_dataset.py      # gerador sintético + anotação automática (obj. 3, 4)
 ├── split_dataset.py         # split train/val
-├── train.py                 # treino YOLO11s (obj. 5)
+├── prepare_dataset_v2.py    # combina sintético com dados reais anotados (Roboflow)
+├── train.py                 # treino/fine-tune YOLO11s (obj. 5)
 ├── analyze.py               # CLI: imagem → relatório (obj. 1, 2, 6)
 ├── app.py                   # UI Streamlit (demo)
+├── models/threat_detector_final.pt  # modelo final promovido (único .pt versionado)
+├── relatorio_arquitetura1.md / relatorio_arquitetura2.md  # exemplos oficiais
 ├── kb/stride_kb.yaml        # base de conhecimento STRIDE (obj. 6)
 ├── src/kb_search.py         # índice de busca (SQLite FTS5) (obj. 6)
 ├── src/stride_engine.py     # motor STRIDE + relatório (obj. 2)
-└── samples/                 # detecções simuladas p/ teste do motor
+├── samples/                 # detecções simuladas p/ teste do motor
+└── docs/
+    ├── adr/                       # decisões de arquitetura (ADRs)
+    ├── metricas_treino_v0.md      # treino do zero, baseline
+    ├── metricas_treino_v1.md      # correção de domain gap + ablation study
+    ├── metricas_treino_v2.md      # tentativa com dados reais + decisão final
+    └── experimentos/               # relatórios de variantes testadas (histórico)
 ```
