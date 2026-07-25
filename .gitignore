@@ -9,4 +9,5 @@ dados_reais/
 dados_reais_anotados/
 __pycache__/
 *.pt
+!models/threat_detector_final.pt
 *.log

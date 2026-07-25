@@ -94,6 +94,40 @@ candidato promovível manualmente entre os avaliados (`abl_b`), mas nenhuma
 promoção automática de pesos foi feita nesta sessão — `analyze.py`/`app.py`
 seguem apontando para `runs/detect/threat_detector/weights/best.pt` (v0).
 
+## Decisão final do projeto: `abl_b` promovido como modelo de produção
+
+Com v2 descartado, a comparação entre todos os candidatos avaliados nas
+sessões 2 e 3 mostra que **nenhum treino sobre dataset maior superou o
+`abl_b`** (dataset pequeno de ablation: n=800, 12 epochs, distratores +
+degrade + aninhamento restrito a `template_multi_az`, sem dados reais). Ele
+é o único modelo com 100% de precision e recall em arquitetura1 e o melhor
+em precision na arquitetura2 entre todos os candidatos testados.
+
+Justificativa da escolha (e por que v2 não superou): os dados reais
+disponíveis (12 imagens, 9 no treino) são poucos demais para o peso que
+receberam via oversampling 10x dentro de um treino de 2500 imagens
+sintéticas — a fração real efetiva (~3,5% do treino) foi pequena demais para
+ensinar sinal novo, e o volume maior de epochs/imagens sintéticas nesse
+treino maior parece ter **diluído** o ajuste fino que o `abl_b` tinha
+alcançado com um treino mais enxuto. Em vez de reintroduzir esse ruído, a
+decisão foi manter o modelo mais simples e comprovadamente melhor.
+
+Pesos promovidos: `runs/detect/abl_b/weights/best.pt` →
+`models/threat_detector_final.pt` (commitado no repositório como entregável
+— exceção aberta em `.gitignore` só para este arquivo). `analyze.py` e
+`app.py` foram atualizados para usar esse caminho como default.
+
+### Tabela comparativa final (resultado consolidado do projeto)
+
+| Modelo | arq1 Precision | arq1 Recall | arq2 Precision | arq2 Recall |
+|---|---|---|---|---|
+| v0 (baseline, dataset original) | 72,4% (21/29) | 100% | 33,3% (3/9) | 30% (3/10) |
+| **abl_b — MODELO FINAL PROMOVIDO** | **100%** (21/21) | **100%** | **66,7%** (2/3) | 20% (2/10) |
+| v2 (sintético 2500 + reais, descartado) | 91,3% (21/23) | 100% | 33,3% (3/9) | 30% (3/10) |
+
+Relatórios de exemplo gerados com o modelo final, para a banca:
+`relatorio_arquitetura1.md` e `relatorio_arquitetura2.md` (raiz do repo).
+
 ## Limitações
 
 - **Val interna pequena (3 imagens)**: metade das classes ficam sem nenhuma

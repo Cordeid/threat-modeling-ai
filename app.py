@@ -9,7 +9,7 @@ from analyze import detect_components
 from src.kb_search import ThreatIndex
 from src.stride_engine import StrideEngine
 
-DEFAULT_WEIGHTS = "runs/detect/threat_detector/weights/best.pt"
+DEFAULT_WEIGHTS = "models/threat_detector_final.pt"
 
 st.set_page_config(page_title="Modelagem de Ameaças com IA", layout="wide")
 st.title("Modelagem de Ameaças STRIDE com IA")

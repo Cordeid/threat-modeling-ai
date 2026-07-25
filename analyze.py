@@ -5,7 +5,7 @@ e contramedidas no índice, cálculo de risco residual e geração do relatório
 em Markdown e JSON.
 
 Uso:
-    python analyze.py --image arquitetura.png --weights runs/detect/threat_detector/weights/best.pt
+    python analyze.py --image arquitetura.png
     python analyze.py --mock samples/figura1_mock.json   # valida o motor sem modelo
 """
 
@@ -63,7 +63,7 @@ def main() -> int:
     parser.add_argument("--image", type=Path,
                         help="imagem do diagrama (png/jpg)")
     parser.add_argument("--weights", type=Path,
-                        default=Path("runs/detect/threat_detector/weights/best.pt"))
+                        default=Path("models/threat_detector_final.pt"))
     parser.add_argument("--conf", type=float, default=0.35,
                         help="confiança mínima das detecções")
     parser.add_argument("--imgsz", type=int, default=1280)
