@@ -1,0 +1,440 @@
+{
+  "detections": [
+    {
+      "class": "api_gateway",
+      "confidence": 0.9654,
+      "bbox": [
+        264.5,
+        166.8,
+        336.3,
+        290.2
+      ]
+    },
+    {
+      "class": "internet_gateway",
+      "confidence": 0.9577,
+      "bbox": [
+        18.6,
+        198.3,
+        82.1,
+        291.2
+      ]
+    },
+    {
+      "class": "cache",
+      "confidence": 0.9501,
+      "bbox": [
+        248.5,
+        357.9,
+        336.2,
+        456.7
+      ]
+    },
+    {
+      "class": "auth_identity",
+      "confidence": 0.9444,
+      "bbox": [
+        774.0,
+        156.3,
+        821.7,
+        221.7
+      ]
+    },
+    {
+      "class": "auth_identity",
+      "confidence": 0.8105,
+      "bbox": [
+        5.0,
+        0.0,
+        98.2,
+        101.2
+      ]
+    },
+    {
+      "class": "compute",
+      "confidence": 0.8098,
+      "bbox": [
+        477.7,
+        200.3,
+        547.3,
+        282.0
+      ]
+    },
+    {
+      "class": "monitoring",
+      "confidence": 0.6791,
+      "bbox": [
+        773.8,
+        381.0,
+        825.9,
+        460.7
+      ]
+    },
+    {
+      "class": "compute",
+      "confidence": 0.5946,
+      "bbox": [
+        11.1,
+        352.2,
+        86.8,
+        468.7
+      ]
+    },
+    {
+      "class": "compute",
+      "confidence": 0.5865,
+      "bbox": [
+        764.4,
+        257.5,
+        832.5,
+        330.6
+      ]
+    },
+    {
+      "class": "queue_messaging",
+      "confidence": 0.3287,
+      "bbox": [
+        0.1,
+        639.7,
+        110.1,
+        712.0
+      ]
+    },
+    {
+      "class": "auth_identity",
+      "confidence": 0.2158,
+      "bbox": [
+        0.2,
+        639.8,
+        89.0,
+        712.0
+      ]
+    }
+  ],
+  "summary": {
+    "generated_at": "2026-07-22T23:31:17",
+    "components": {
+      "api_gateway": 1,
+      "internet_gateway": 1,
+      "cache": 1,
+      "auth_identity": 3,
+      "compute": 3,
+      "monitoring": 1,
+      "queue_messaging": 1
+    },
+    "mitigated_categories": {
+      "Spoofing": [
+        "Identidade / Chaves"
+      ],
+      "Elevation of Privilege": [
+        "Identidade / Chaves"
+      ],
+      "Repudiation": [
+        "Monitoramento / Auditoria"
+      ]
+    },
+    "facets": {
+      "por_categoria": {
+        "Spoofing": 3,
+        "Tampering": 5,
+        "Information Disclosure": 6,
+        "Denial of Service": 3,
+        "Elevation of Privilege": 3,
+        "Repudiation": 2
+      },
+      "por_severidade_residual": {
+        "alta": 10,
+        "media": 10,
+        "baixa": 2
+      }
+    }
+  },
+  "findings": [
+    {
+      "component": "auth_identity",
+      "component_display": "Identidade / Chaves",
+      "category": "Spoofing",
+      "title": "Comprometimento do provedor de identidade",
+      "description": "Tokens roubados ou federação mal configurada dão acesso amplo a todos os sistemas integrados.",
+      "severity": "alta",
+      "cwe": "CWE-287",
+      "countermeasures": "MFA obrigatório + políticas de acesso condicional | Monitoramento de sign-ins de risco",
+      "instances": 3,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "compute",
+      "component_display": "Servidor de aplicação / Computação",
+      "category": "Tampering",
+      "title": "Injeção de código e alteração de binários",
+      "description": "Entradas não validadas (SQLi, command injection) ou binários alterados comprometem a integridade.",
+      "severity": "alta",
+      "cwe": "CWE-89, CWE-78",
+      "countermeasures": "Validação/parametrização de todas as entradas | Integridade de artefatos (assinatura de builds, IMDSv2)",
+      "instances": 3,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "internet_gateway",
+      "component_display": "Gateway de Internet / CDN",
+      "category": "Tampering",
+      "title": "Manipulação de tráfego em trânsito",
+      "description": "Tráfego entre cliente e borda pode ser interceptado/alterado (MITM) se não houver criptografia fim a fim.",
+      "severity": "alta",
+      "cwe": "CWE-319",
+      "countermeasures": "Forçar TLS 1.2+ em todas as conexões (HSTS) | Certificados gerenciados e renovação automática",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "monitoring",
+      "component_display": "Monitoramento / Auditoria",
+      "category": "Tampering",
+      "title": "Adulteração da trilha de auditoria",
+      "description": "Se logs podem ser editados/apagados, toda a capacidade forense é comprometida.",
+      "severity": "alta",
+      "cwe": "CWE-117",
+      "countermeasures": "Armazenamento imutável (log file validation, WORM) | Segregação: quem opera o sistema não administra os logs",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "queue_messaging",
+      "component_display": "Mensageria / E-mail",
+      "category": "Tampering",
+      "title": "Injeção de mensagens maliciosas",
+      "description": "Produtores não autenticados podem inserir mensagens forjadas processadas pelos consumidores.",
+      "severity": "alta",
+      "cwe": "CWE-20",
+      "countermeasures": "Autorização por fila/tópico e validação de esquema | Assinatura de mensagens críticas",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "auth_identity",
+      "component_display": "Identidade / Chaves",
+      "category": "Information Disclosure",
+      "title": "Vazamento de segredos e chaves",
+      "description": "Segredos em código, logs ou variáveis expostas comprometem toda a cadeia.",
+      "severity": "alta",
+      "cwe": "CWE-798",
+      "countermeasures": "Segredos exclusivamente no cofre, nunca em código (ver Aula 06 — Azure Key Vault) | Varredura de segredos no CI (secret scanning)",
+      "instances": 3,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "cache",
+      "component_display": "Cache em memória",
+      "category": "Information Disclosure",
+      "title": "Cache exposto sem autenticação",
+      "description": "Instâncias memcached/Redis abertas permitem leitura de sessões e dados sensíveis em claro.",
+      "severity": "alta",
+      "cwe": "CWE-306",
+      "countermeasures": "Habilitar autenticação (Redis AUTH/ACL) e TLS | Cache em sub-rede privada com security groups restritos",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "compute",
+      "component_display": "Servidor de aplicação / Computação",
+      "category": "Information Disclosure",
+      "title": "Exposição de segredos no servidor",
+      "description": "Credenciais hardcoded, variáveis de ambiente ou arquivos de configuração expõem segredos.",
+      "severity": "alta",
+      "cwe": "CWE-798",
+      "countermeasures": "Cofre de segredos gerenciado (ex.: Key Vault, Secrets Manager) | Rotação automática de credenciais",
+      "instances": 3,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "internet_gateway",
+      "component_display": "Gateway de Internet / CDN",
+      "category": "Denial of Service",
+      "title": "Ataques volumétricos na borda",
+      "description": "Ponto de entrada público é alvo natural de DDoS volumétrico e de camada 7.",
+      "severity": "alta",
+      "cwe": "CWE-400",
+      "countermeasures": "Proteção DDoS gerenciada (ex.: AWS Shield, Azure DDoS Protection) | Rate limiting e caching agressivo na CDN",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "auth_identity",
+      "component_display": "Identidade / Chaves",
+      "category": "Elevation of Privilege",
+      "title": "Escalada via permissões de chaves",
+      "description": "Políticas de KMS/Key Vault amplas permitem que um comprometimento decripte tudo.",
+      "severity": "alta",
+      "cwe": "CWE-269",
+      "countermeasures": "Separação de funções (quem usa ≠ quem administra chaves) | Rotação automática e RBAC granular",
+      "instances": 3,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "api_gateway",
+      "component_display": "API Gateway",
+      "category": "Spoofing",
+      "title": "Consumo de API sem autenticação forte",
+      "description": "APIs expostas sem validação de identidade permitem que atacantes se passem por clientes legítimos.",
+      "severity": "alta",
+      "cwe": "CWE-306",
+      "countermeasures": "OAuth 2.0 / OpenID Connect com validação de tokens JWT | mTLS para APIs de alto risco",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Identidade / Chaves)."
+    },
+    {
+      "component": "queue_messaging",
+      "component_display": "Mensageria / E-mail",
+      "category": "Spoofing",
+      "title": "Spoofing de remetente (e-mail)",
+      "description": "Serviços de e-mail sem SPF/DKIM/DMARC permitem falsificação do domínio remetente.",
+      "severity": "alta",
+      "cwe": "CWE-290",
+      "countermeasures": "Configurar SPF, DKIM e DMARC (p=reject)",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Identidade / Chaves)."
+    },
+    {
+      "component": "cache",
+      "component_display": "Cache em memória",
+      "category": "Tampering",
+      "title": "Cache poisoning",
+      "description": "Escrita não autorizada no cache injeta dados falsos servidos a todos os usuários.",
+      "severity": "media",
+      "cwe": "CWE-349",
+      "countermeasures": "Segregar permissões de escrita e validar dados na leitura | TTLs curtos para dados críticos",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "api_gateway",
+      "component_display": "API Gateway",
+      "category": "Information Disclosure",
+      "title": "Vazamento de erros internos",
+      "description": "Mensagens de erro detalhadas dos backends propagadas ao cliente expõem stack traces e estrutura interna.",
+      "severity": "media",
+      "cwe": "CWE-209",
+      "countermeasures": "Padronizar respostas de erro no gateway (error mapping)",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "internet_gateway",
+      "component_display": "Gateway de Internet / CDN",
+      "category": "Information Disclosure",
+      "title": "Exposição de metadados de origem",
+      "description": "Cabeçalhos mal configurados podem vazar IPs de origem, versões de servidor e topologia interna.",
+      "severity": "media",
+      "cwe": "CWE-200",
+      "countermeasures": "Sanitizar cabeçalhos de resposta na borda | Restringir acesso direto à origem (origin access control)",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "monitoring",
+      "component_display": "Monitoramento / Auditoria",
+      "category": "Information Disclosure",
+      "title": "Dados sensíveis em logs",
+      "description": "Logs que capturam PII/segredos viram um segundo repositório de dados sensíveis, menos protegido.",
+      "severity": "media",
+      "cwe": "CWE-532",
+      "countermeasures": "Sanitização/redação de campos sensíveis antes da ingestão | RBAC no acesso às ferramentas de observabilidade",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "api_gateway",
+      "component_display": "API Gateway",
+      "category": "Denial of Service",
+      "title": "Abuso de cota e flood de requisições",
+      "description": "Sem throttling, um cliente pode esgotar recursos dos backends.",
+      "severity": "media",
+      "cwe": "CWE-770",
+      "countermeasures": "Rate limiting e cotas por chave de API/cliente | Validação e limite de tamanho de payload",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "queue_messaging",
+      "component_display": "Mensageria / E-mail",
+      "category": "Denial of Service",
+      "title": "Flood de mensagens",
+      "description": "Produção descontrolada enche filas e atrasa processamento legítimo.",
+      "severity": "media",
+      "cwe": "CWE-400",
+      "countermeasures": "Cotas por produtor e backpressure nos consumidores",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "api_gateway",
+      "component_display": "API Gateway",
+      "category": "Elevation of Privilege",
+      "title": "Broken Object Level Authorization (BOLA)",
+      "description": "Falhas de autorização por objeto permitem acessar recursos de outros usuários (OWASP API #1).",
+      "severity": "alta",
+      "cwe": "CWE-639",
+      "countermeasures": "Autorização por recurso no gateway e no backend (defense in depth) | Testes automatizados de autorização por endpoint",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Identidade / Chaves)."
+    },
+    {
+      "component": "compute",
+      "component_display": "Servidor de aplicação / Computação",
+      "category": "Elevation of Privilege",
+      "title": "Execução remota de código e escalada",
+      "description": "Vulnerabilidades na aplicação ou SO desatualizado permitem RCE e escalada para root/administrador.",
+      "severity": "alta",
+      "cwe": "CWE-94, CWE-269",
+      "countermeasures": "Patching automatizado de SO e dependências (SCA) | Princípio do menor privilégio em contas de serviço | Hardening de imagem base (CIS Benchmarks)",
+      "instances": 3,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Identidade / Chaves)."
+    },
+    {
+      "component": "compute",
+      "component_display": "Servidor de aplicação / Computação",
+      "category": "Repudiation",
+      "title": "Logs locais adulteráveis",
+      "description": "Logs armazenados apenas na instância podem ser apagados por um invasor.",
+      "severity": "media",
+      "cwe": "CWE-778",
+      "countermeasures": "Envio de logs em near-real-time para armazenamento imutável centralizado",
+      "instances": 3,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Monitoramento / Auditoria)."
+    },
+    {
+      "component": "queue_messaging",
+      "component_display": "Mensageria / E-mail",
+      "category": "Repudiation",
+      "title": "Mensagens sem rastreabilidade",
+      "description": "Sem correlação (trace id) e DLQ, mensagens perdidas/negadas não são auditáveis.",
+      "severity": "media",
+      "cwe": "CWE-778",
+      "countermeasures": "Dead-letter queues + correlação distribuída (trace ids)",
+      "instances": 1,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Monitoramento / Auditoria)."
+    }
+  ]
+}

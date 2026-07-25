@@ -1,0 +1,690 @@
+{
+  "detections": [
+    {
+      "class": "auth_identity",
+      "confidence": 0.9853,
+      "bbox": [
+        787.1,
+        240.5,
+        852.2,
+        335.9
+      ]
+    },
+    {
+      "class": "waf_shield",
+      "confidence": 0.9844,
+      "bbox": [
+        526.7,
+        0.0,
+        591.6,
+        88.0
+      ]
+    },
+    {
+      "class": "waf_shield",
+      "confidence": 0.9835,
+      "bbox": [
+        309.7,
+        0.0,
+        374.8,
+        87.9
+      ]
+    },
+    {
+      "class": "storage",
+      "confidence": 0.9832,
+      "bbox": [
+        114.4,
+        577.7,
+        178.9,
+        673.5
+      ]
+    },
+    {
+      "class": "storage",
+      "confidence": 0.9828,
+      "bbox": [
+        787.2,
+        367.4,
+        851.9,
+        461.7
+      ]
+    },
+    {
+      "class": "cache",
+      "confidence": 0.9815,
+      "bbox": [
+        439.4,
+        578.6,
+        505.3,
+        671.6
+      ]
+    },
+    {
+      "class": "queue_messaging",
+      "confidence": 0.9813,
+      "bbox": [
+        787.1,
+        588.8,
+        852.1,
+        684.2
+      ]
+    },
+    {
+      "class": "compute",
+      "confidence": 0.9811,
+      "bbox": [
+        390.7,
+        421.7,
+        455.7,
+        519.1
+      ]
+    },
+    {
+      "class": "compute",
+      "confidence": 0.9807,
+      "bbox": [
+        154.9,
+        416.8,
+        220.2,
+        515.5
+      ]
+    },
+    {
+      "class": "database",
+      "confidence": 0.9788,
+      "bbox": [
+        200.1,
+        578.7,
+        266.3,
+        671.0
+      ]
+    },
+    {
+      "class": "database",
+      "confidence": 0.9786,
+      "bbox": [
+        331.6,
+        578.6,
+        396.3,
+        670.6
+      ]
+    },
+    {
+      "class": "monitoring",
+      "confidence": 0.9784,
+      "bbox": [
+        787.1,
+        470.1,
+        852.4,
+        565.7
+      ]
+    },
+    {
+      "class": "compute",
+      "confidence": 0.9768,
+      "bbox": [
+        617.6,
+        418.8,
+        682.9,
+        518.1
+      ]
+    },
+    {
+      "class": "compute",
+      "confidence": 0.9765,
+      "bbox": [
+        616.1,
+        582.3,
+        681.0,
+        677.9
+      ]
+    },
+    {
+      "class": "load_balancer",
+      "confidence": 0.9745,
+      "bbox": [
+        395.5,
+        256.5,
+        439.9,
+        323.2
+      ]
+    },
+    {
+      "class": "monitoring",
+      "confidence": 0.9734,
+      "bbox": [
+        787.1,
+        134.8,
+        852.2,
+        229.5
+      ]
+    },
+    {
+      "class": "load_balancer",
+      "confidence": 0.972,
+      "bbox": [
+        628.4,
+        257.8,
+        672.6,
+        323.2
+      ]
+    },
+    {
+      "class": "load_balancer",
+      "confidence": 0.9677,
+      "bbox": [
+        167.9,
+        259.7,
+        211.9,
+        324.9
+      ]
+    },
+    {
+      "class": "compute",
+      "confidence": 0.8964,
+      "bbox": [
+        630.4,
+        529.9,
+        660.9,
+        583.8
+      ]
+    },
+    {
+      "class": "user",
+      "confidence": 0.6598,
+      "bbox": [
+        101.8,
+        6.1,
+        147.8,
+        77.7
+      ]
+    },
+    {
+      "class": "internet_gateway",
+      "confidence": 0.5578,
+      "bbox": [
+        406.6,
+        0.0,
+        472.0,
+        86.0
+      ]
+    },
+    {
+      "class": "load_balancer",
+      "confidence": 0.3545,
+      "bbox": [
+        406.8,
+        0.0,
+        471.9,
+        86.1
+      ]
+    }
+  ],
+  "summary": {
+    "generated_at": "2026-07-23T21:07:57",
+    "components": {
+      "auth_identity": 1,
+      "waf_shield": 2,
+      "storage": 2,
+      "cache": 1,
+      "queue_messaging": 1,
+      "compute": 5,
+      "database": 2,
+      "monitoring": 2,
+      "load_balancer": 4,
+      "user": 1,
+      "internet_gateway": 1
+    },
+    "mitigated_categories": {
+      "Spoofing": [
+        "Identidade / Chaves"
+      ],
+      "Elevation of Privilege": [
+        "Identidade / Chaves"
+      ],
+      "Denial of Service": [
+        "WAF / Proteção de borda"
+      ],
+      "Tampering": [
+        "WAF / Proteção de borda"
+      ],
+      "Repudiation": [
+        "Monitoramento / Auditoria"
+      ]
+    },
+    "facets": {
+      "por_categoria": {
+        "Spoofing": 4,
+        "Tampering": 8,
+        "Information Disclosure": 8,
+        "Elevation of Privilege": 2,
+        "Denial of Service": 4,
+        "Repudiation": 6
+      },
+      "por_severidade_residual": {
+        "alta": 8,
+        "media": 14,
+        "baixa": 10
+      }
+    }
+  },
+  "findings": [
+    {
+      "component": "auth_identity",
+      "component_display": "Identidade / Chaves",
+      "category": "Spoofing",
+      "title": "Comprometimento do provedor de identidade",
+      "description": "Tokens roubados ou federação mal configurada dão acesso amplo a todos os sistemas integrados.",
+      "severity": "alta",
+      "cwe": "CWE-287",
+      "countermeasures": "MFA obrigatório + políticas de acesso condicional | Monitoramento de sign-ins de risco",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "monitoring",
+      "component_display": "Monitoramento / Auditoria",
+      "category": "Tampering",
+      "title": "Adulteração da trilha de auditoria",
+      "description": "Se logs podem ser editados/apagados, toda a capacidade forense é comprometida.",
+      "severity": "alta",
+      "cwe": "CWE-117",
+      "countermeasures": "Armazenamento imutável (log file validation, WORM) | Segregação: quem opera o sistema não administra os logs",
+      "instances": 2,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "auth_identity",
+      "component_display": "Identidade / Chaves",
+      "category": "Information Disclosure",
+      "title": "Vazamento de segredos e chaves",
+      "description": "Segredos em código, logs ou variáveis expostas comprometem toda a cadeia.",
+      "severity": "alta",
+      "cwe": "CWE-798",
+      "countermeasures": "Segredos exclusivamente no cofre, nunca em código (ver Aula 06 — Azure Key Vault) | Varredura de segredos no CI (secret scanning)",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "cache",
+      "component_display": "Cache em memória",
+      "category": "Information Disclosure",
+      "title": "Cache exposto sem autenticação",
+      "description": "Instâncias memcached/Redis abertas permitem leitura de sessões e dados sensíveis em claro.",
+      "severity": "alta",
+      "cwe": "CWE-306",
+      "countermeasures": "Habilitar autenticação (Redis AUTH/ACL) e TLS | Cache em sub-rede privada com security groups restritos",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "compute",
+      "component_display": "Servidor de aplicação / Computação",
+      "category": "Information Disclosure",
+      "title": "Exposição de segredos no servidor",
+      "description": "Credenciais hardcoded, variáveis de ambiente ou arquivos de configuração expõem segredos.",
+      "severity": "alta",
+      "cwe": "CWE-798",
+      "countermeasures": "Cofre de segredos gerenciado (ex.: Key Vault, Secrets Manager) | Rotação automática de credenciais",
+      "instances": 5,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "database",
+      "component_display": "Banco de dados",
+      "category": "Information Disclosure",
+      "title": "Exfiltração de dados sensíveis",
+      "description": "Acesso não autorizado, backups expostos ou dados sem criptografia levam a vazamento de dados.",
+      "severity": "alta",
+      "cwe": "CWE-311, CWE-200",
+      "countermeasures": "Criptografia at-rest (KMS/TDE) e in-transit (TLS) | Banco em sub-rede privada, sem IP público | Mascaramento/tokenização de dados sensíveis",
+      "instances": 2,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "storage",
+      "component_display": "Armazenamento de objetos/arquivos",
+      "category": "Information Disclosure",
+      "title": "Bucket/share público indevido",
+      "description": "Configuração incorreta de ACL expõe arquivos a toda a internet — uma das causas mais comuns de vazamento.",
+      "severity": "alta",
+      "cwe": "CWE-732",
+      "countermeasures": "Block Public Access no nível da conta | Varredura contínua de postura (CSPM) | Criptografia at-rest com chaves gerenciadas",
+      "instances": 2,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "auth_identity",
+      "component_display": "Identidade / Chaves",
+      "category": "Elevation of Privilege",
+      "title": "Escalada via permissões de chaves",
+      "description": "Políticas de KMS/Key Vault amplas permitem que um comprometimento decripte tudo.",
+      "severity": "alta",
+      "cwe": "CWE-269",
+      "countermeasures": "Separação de funções (quem usa ≠ quem administra chaves) | Rotação automática e RBAC granular",
+      "instances": 1,
+      "residual": "alta",
+      "mitigation_note": null
+    },
+    {
+      "component": "queue_messaging",
+      "component_display": "Mensageria / E-mail",
+      "category": "Spoofing",
+      "title": "Spoofing de remetente (e-mail)",
+      "description": "Serviços de e-mail sem SPF/DKIM/DMARC permitem falsificação do domínio remetente.",
+      "severity": "alta",
+      "cwe": "CWE-290",
+      "countermeasures": "Configurar SPF, DKIM e DMARC (p=reject)",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Identidade / Chaves)."
+    },
+    {
+      "component": "user",
+      "component_display": "Usuário / Ator externo",
+      "category": "Spoofing",
+      "title": "Falsificação de identidade do usuário",
+      "description": "Um atacante pode se passar por um usuário legítimo usando credenciais roubadas, session hijacking ou phishing.",
+      "severity": "alta",
+      "cwe": "CWE-287, CWE-290",
+      "countermeasures": "Implementar autenticação multifator (MFA) | Políticas de senha forte e detecção de credential stuffing | Tokens de sessão com expiração curta e rotação",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Identidade / Chaves)."
+    },
+    {
+      "component": "compute",
+      "component_display": "Servidor de aplicação / Computação",
+      "category": "Tampering",
+      "title": "Injeção de código e alteração de binários",
+      "description": "Entradas não validadas (SQLi, command injection) ou binários alterados comprometem a integridade.",
+      "severity": "alta",
+      "cwe": "CWE-89, CWE-78",
+      "countermeasures": "Validação/parametrização de todas as entradas | Integridade de artefatos (assinatura de builds, IMDSv2)",
+      "instances": 5,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "database",
+      "component_display": "Banco de dados",
+      "category": "Tampering",
+      "title": "SQL Injection e alteração não autorizada",
+      "description": "Consultas construídas com concatenação permitem leitura/alteração arbitrária de dados.",
+      "severity": "alta",
+      "cwe": "CWE-89",
+      "countermeasures": "Prepared statements/ORM em toda a camada de acesso | Contas de aplicação com permissões mínimas (sem DDL)",
+      "instances": 2,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "internet_gateway",
+      "component_display": "Gateway de Internet / CDN",
+      "category": "Tampering",
+      "title": "Manipulação de tráfego em trânsito",
+      "description": "Tráfego entre cliente e borda pode ser interceptado/alterado (MITM) se não houver criptografia fim a fim.",
+      "severity": "alta",
+      "cwe": "CWE-319",
+      "countermeasures": "Forçar TLS 1.2+ em todas as conexões (HSTS) | Certificados gerenciados e renovação automática",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "queue_messaging",
+      "component_display": "Mensageria / E-mail",
+      "category": "Tampering",
+      "title": "Injeção de mensagens maliciosas",
+      "description": "Produtores não autenticados podem inserir mensagens forjadas processadas pelos consumidores.",
+      "severity": "alta",
+      "cwe": "CWE-20",
+      "countermeasures": "Autorização por fila/tópico e validação de esquema | Assinatura de mensagens críticas",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "storage",
+      "component_display": "Armazenamento de objetos/arquivos",
+      "category": "Tampering",
+      "title": "Alteração/deleção de objetos",
+      "description": "Sem versionamento e imutabilidade, ransomware ou insider pode destruir dados.",
+      "severity": "alta",
+      "cwe": "CWE-284",
+      "countermeasures": "Versionamento + object lock (WORM) para dados críticos | Backups com retenção imutável",
+      "instances": 2,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "waf_shield",
+      "component_display": "WAF / Proteção de borda",
+      "category": "Tampering",
+      "title": "Bypass de regras do WAF",
+      "description": "Regras desatualizadas ou payloads ofuscados podem contornar a inspeção do WAF.",
+      "severity": "media",
+      "cwe": "CWE-693",
+      "countermeasures": "Atualização contínua de regras gerenciadas (OWASP CRS) | Modo de bloqueio (não apenas detecção) e testes de eficácia periódicos",
+      "instances": 2,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "internet_gateway",
+      "component_display": "Gateway de Internet / CDN",
+      "category": "Information Disclosure",
+      "title": "Exposição de metadados de origem",
+      "description": "Cabeçalhos mal configurados podem vazar IPs de origem, versões de servidor e topologia interna.",
+      "severity": "media",
+      "cwe": "CWE-200",
+      "countermeasures": "Sanitizar cabeçalhos de resposta na borda | Restringir acesso direto à origem (origin access control)",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "load_balancer",
+      "component_display": "Balanceador de carga",
+      "category": "Information Disclosure",
+      "title": "Terminação TLS insegura",
+      "description": "Cipher suites fracas ou TLS antigo na terminação expõem o tráfego a downgrade attacks.",
+      "severity": "media",
+      "cwe": "CWE-326",
+      "countermeasures": "Política TLS moderna (1.2+/1.3, ciphers fortes) | Re-criptografia até o backend (end-to-end TLS)",
+      "instances": 4,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "monitoring",
+      "component_display": "Monitoramento / Auditoria",
+      "category": "Information Disclosure",
+      "title": "Dados sensíveis em logs",
+      "description": "Logs que capturam PII/segredos viram um segundo repositório de dados sensíveis, menos protegido.",
+      "severity": "media",
+      "cwe": "CWE-532",
+      "countermeasures": "Sanitização/redação de campos sensíveis antes da ingestão | RBAC no acesso às ferramentas de observabilidade",
+      "instances": 2,
+      "residual": "media",
+      "mitigation_note": null
+    },
+    {
+      "component": "internet_gateway",
+      "component_display": "Gateway de Internet / CDN",
+      "category": "Denial of Service",
+      "title": "Ataques volumétricos na borda",
+      "description": "Ponto de entrada público é alvo natural de DDoS volumétrico e de camada 7.",
+      "severity": "alta",
+      "cwe": "CWE-400",
+      "countermeasures": "Proteção DDoS gerenciada (ex.: AWS Shield, Azure DDoS Protection) | Rate limiting e caching agressivo na CDN",
+      "instances": 1,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "load_balancer",
+      "component_display": "Balanceador de carga",
+      "category": "Denial of Service",
+      "title": "Esgotamento de conexões",
+      "description": "Ataques slowloris/SYN flood podem esgotar o pool de conexões do balanceador.",
+      "severity": "alta",
+      "cwe": "CWE-400",
+      "countermeasures": "Timeouts agressivos de conexão ociosa | Auto scaling do pool de backends e health checks",
+      "instances": 4,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "compute",
+      "component_display": "Servidor de aplicação / Computação",
+      "category": "Elevation of Privilege",
+      "title": "Execução remota de código e escalada",
+      "description": "Vulnerabilidades na aplicação ou SO desatualizado permitem RCE e escalada para root/administrador.",
+      "severity": "alta",
+      "cwe": "CWE-94, CWE-269",
+      "countermeasures": "Patching automatizado de SO e dependências (SCA) | Princípio do menor privilégio em contas de serviço | Hardening de imagem base (CIS Benchmarks)",
+      "instances": 5,
+      "residual": "media",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Identidade / Chaves)."
+    },
+    {
+      "component": "load_balancer",
+      "component_display": "Balanceador de carga",
+      "category": "Spoofing",
+      "title": "Falsificação de origem (IP spoofing)",
+      "description": "Sem preservação/validação do X-Forwarded-For, backends podem confiar em IPs forjados.",
+      "severity": "media",
+      "cwe": "CWE-290",
+      "countermeasures": "Validar cabeçalhos de proxy confiáveis | Listas de controle na camada de rede (NACL/NSG)",
+      "instances": 4,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Identidade / Chaves)."
+    },
+    {
+      "component": "cache",
+      "component_display": "Cache em memória",
+      "category": "Tampering",
+      "title": "Cache poisoning",
+      "description": "Escrita não autorizada no cache injeta dados falsos servidos a todos os usuários.",
+      "severity": "media",
+      "cwe": "CWE-349",
+      "countermeasures": "Segregar permissões de escrita e validar dados na leitura | TTLs curtos para dados críticos",
+      "instances": 1,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "compute",
+      "component_display": "Servidor de aplicação / Computação",
+      "category": "Repudiation",
+      "title": "Logs locais adulteráveis",
+      "description": "Logs armazenados apenas na instância podem ser apagados por um invasor.",
+      "severity": "media",
+      "cwe": "CWE-778",
+      "countermeasures": "Envio de logs em near-real-time para armazenamento imutável centralizado",
+      "instances": 5,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Monitoramento / Auditoria)."
+    },
+    {
+      "component": "database",
+      "component_display": "Banco de dados",
+      "category": "Repudiation",
+      "title": "Alterações sem trilha de auditoria",
+      "description": "Sem audit log no banco, alterações maliciosas não são atribuíveis.",
+      "severity": "media",
+      "cwe": "CWE-778",
+      "countermeasures": "Habilitar auditoria nativa do SGBD com retenção adequada",
+      "instances": 2,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Monitoramento / Auditoria)."
+    },
+    {
+      "component": "queue_messaging",
+      "component_display": "Mensageria / E-mail",
+      "category": "Repudiation",
+      "title": "Mensagens sem rastreabilidade",
+      "description": "Sem correlação (trace id) e DLQ, mensagens perdidas/negadas não são auditáveis.",
+      "severity": "media",
+      "cwe": "CWE-778",
+      "countermeasures": "Dead-letter queues + correlação distribuída (trace ids)",
+      "instances": 1,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Monitoramento / Auditoria)."
+    },
+    {
+      "component": "storage",
+      "component_display": "Armazenamento de objetos/arquivos",
+      "category": "Repudiation",
+      "title": "Acesso sem registro",
+      "description": "Sem access logging, não há evidência de quem leu ou alterou objetos.",
+      "severity": "media",
+      "cwe": "CWE-778",
+      "countermeasures": "Habilitar access logs/data events para o serviço de auditoria",
+      "instances": 2,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Monitoramento / Auditoria)."
+    },
+    {
+      "component": "user",
+      "component_display": "Usuário / Ator externo",
+      "category": "Repudiation",
+      "title": "Negação de ações realizadas",
+      "description": "Usuário nega ter executado uma transação ou ação no sistema por ausência de trilha de auditoria.",
+      "severity": "media",
+      "cwe": "CWE-778",
+      "countermeasures": "Logging de auditoria imutável com timestamp e identidade | Assinatura digital de transações críticas",
+      "instances": 1,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (Monitoramento / Auditoria)."
+    },
+    {
+      "component": "waf_shield",
+      "component_display": "WAF / Proteção de borda",
+      "category": "Repudiation",
+      "title": "Ausência de logs de bloqueio",
+      "description": "Sem logging das requisições bloqueadas/permitidas, perde-se evidência forense de ataques.",
+      "severity": "baixa",
+      "cwe": "CWE-778",
+      "countermeasures": "Exportar logs do WAF para SIEM/observabilidade central",
+      "instances": 2,
+      "residual": "baixa",
+      "mitigation_note": null
+    },
+    {
+      "component": "database",
+      "component_display": "Banco de dados",
+      "category": "Denial of Service",
+      "title": "Esgotamento de conexões/IOPS",
+      "description": "Queries pesadas ou flood de conexões degradam o serviço para todos os consumidores.",
+      "severity": "media",
+      "cwe": "CWE-400",
+      "countermeasures": "Connection pooling, réplicas de leitura e limites por usuário",
+      "instances": 2,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    },
+    {
+      "component": "queue_messaging",
+      "component_display": "Mensageria / E-mail",
+      "category": "Denial of Service",
+      "title": "Flood de mensagens",
+      "description": "Produção descontrolada enche filas e atrasa processamento legítimo.",
+      "severity": "media",
+      "cwe": "CWE-400",
+      "countermeasures": "Cotas por produtor e backpressure nos consumidores",
+      "instances": 1,
+      "residual": "baixa",
+      "mitigation_note": "Risco residual reduzido: controle compensatório presente no diagrama (WAF / Proteção de borda)."
+    }
+  ]
+}
