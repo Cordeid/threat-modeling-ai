@@ -44,10 +44,25 @@ Decisões de mapeamento documentadas: motores de busca (Solr) → `database`; po
 
 ## Como reproduzir
 
+### Quickstart (usando o modelo já treinado)
+
+O modelo final (`models/threat_detector_final.pt`) já vem versionado no repo —
+não é preciso gerar dataset nem treinar nada para obter um relatório:
+
+```bash
+pip install -r requirements.txt  # ver nota do PyTorch cu128 no arquivo
+python analyze.py --image arquitetura1.png --out relatorio.md
+```
+
+Os passos 1-3 abaixo (gerar dataset, splitar, treinar) só são necessários se
+você quiser **retreinar do zero** — reproduzir o processo, não o resultado.
+
 ```bash
 # 0. dependências
 pip install -r requirements.txt  # ver nota do PyTorch cu128 no arquivo
 # + Graphviz no sistema (apt install graphviz / winget install graphviz)
+#   necessário só para os passos 1-2 (geração do dataset); não é preciso
+#   para rodar analyze.py com o modelo já treinado
 
 # 1-2. dataset sintético anotado automaticamente (objetivos 3 e 4)
 python generate_dataset.py --n 2000 --out dataset --preview 10
